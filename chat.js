@@ -104,6 +104,8 @@ function callbackToTask(id){
 
 /* ---------- Ansicht ---------- */
 const SENDER={besucher:"Besucher",guido:"Du",ki:"KI-Assistent"};
+/* **fett** aus KI-Antworten darstellen (Text wird vorher sicher maskiert) */
+const fmtBody=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
 function convItem(c){
  const m=lastMsg(c);const w=waiting(c),u=unread(c);
  return `<button type="button" class="wcitem${st.sel===c.id?" on":""}${u?" unread":""}" data-wc-open="${esc(c.id)}">
@@ -116,7 +118,7 @@ function thread(c){
  const msgs=st.msgs[c.id]||[];
  return `<div class="wchead"><div><b>${esc(c.visitor_name||"Website-Besucher")}</b><small>seit ${esc(when(c.created_at))}${c.page?" · Seite "+esc(c.page):""}</small></div>
    <div class="wcact">${c.status==="geschlossen"?`<button type="button" class="btn" data-wc-status="offen">Wieder öffnen</button>`:`<button type="button" class="btn" data-wc-status="geschlossen">Abschließen</button>`}</div></div>
-  <div class="wclog" id="wcLog">${msgs.map(m=>`<div class="wcmsg ${m.sender}"><span class="wcwho">${esc(SENDER[m.sender]||m.sender)} · ${esc(when(m.created_at))}</span><p>${esc(m.body)}</p></div>`).join("")}</div>
+  <div class="wclog" id="wcLog">${msgs.map(m=>`<div class="wcmsg ${m.sender}"><span class="wcwho">${esc(SENDER[m.sender]||m.sender)} · ${esc(when(m.created_at))}</span><p>${fmtBody(m.body)}</p></div>`).join("")}</div>
   <form class="wcform" id="wcForm"><textarea id="wcReply" rows="3" placeholder="Persönlich antworten … (Enter = senden, Umschalt+Enter = neue Zeile)">${esc(st.draft[c.id]||"")}</textarea>
    <button type="submit" class="btn primary" id="wcSend">Senden</button></form>
   <p class="wcnote">Deine Antwort erscheint sofort im Chat-Fenster des Besuchers. Besucher sehen nur ihre eigene Unterhaltung.</p>`;
