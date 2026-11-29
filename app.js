@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.17.0 · Termin erstellen im Kalender";
+const VERSION="1.18.0 · Website-Chat & Rückrufwünsche";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -218,10 +218,12 @@ function render(){
  const p=page==="erledigt"?"aufgaben":page;
  if(person!=="alle"&&team.length&&!team.some(m=>m.id===person))person="alle";
  document.querySelectorAll("[data-go]").forEach(b=>{if(b.closest(".mainnav,.mobnav")){const g=b.dataset.go;b.setAttribute("aria-current",(g===p&&!(g==="aufgaben"&&tab==="erledigt"))||(g==="erledigt"&&p==="aufgaben"&&tab==="erledigt")?"page":"false")}});
- const focus=document.activeElement&&document.activeElement.id==="q";
+ const focusId=document.activeElement&&["q","wcReply"].includes(document.activeElement.id)?document.activeElement.id:null;
  const ln=window.HD_LABOR?window.HD_LABOR.openCount():0;document.querySelectorAll(".labcnt").forEach(x=>{x.textContent=ln||"";x.hidden=!ln});
- $("main").innerHTML=p==="aufgaben"?tasksPage():p==="labor"?laborPage():p==="kalender"?(window.HD_KALENDER?window.HD_KALENDER.render():emptyBox("Kalender wird geladen …")):p==="preise"&&window.HD_PREISE?window.HD_PREISE.render():p==="beratung"&&window.HD_BERATUNG?window.HD_BERATUNG.render():startPage();
- if(focus){const i=$("q");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+ const cn=window.HD_CHAT?window.HD_CHAT.openCount():0;document.querySelectorAll(".chatcnt").forEach(x=>{x.textContent=cn||"";x.hidden=!cn});
+ $("main").innerHTML=p==="aufgaben"?tasksPage():p==="labor"?laborPage():p==="kalender"?(window.HD_KALENDER?window.HD_KALENDER.render():emptyBox("Kalender wird geladen …")):p==="preise"&&window.HD_PREISE?window.HD_PREISE.render():p==="beratung"&&window.HD_BERATUNG?window.HD_BERATUNG.render():p==="chat"?(window.HD_CHAT?window.HD_CHAT.render():emptyBox("Website-Chat wird geladen …")):startPage();
+ if(p==="chat"&&window.HD_CHAT)window.HD_CHAT.afterPaint();
+ if(focusId){const i=$(focusId);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
  $("meLine").textContent="Angemeldet als "+(nameOf(me.id)||me.email);
  $("addBtn").hidden=p==="start";$("fab").hidden=p==="start";
 }
@@ -418,7 +420,7 @@ async function onSession(session){
  if(!error&&!data){show("nameView");$("n_name").focus();return}
  enterApp();
 }
-function enterApp(){show("appView");render();loadAll();subscribe();window.HD_PREISE&&window.HD_PREISE.load();window.HD_LABOR&&window.HD_LABOR.load();clearInterval(timer);timer=setInterval(render,60000)}
+function enterApp(){show("appView");render();loadAll();subscribe();window.HD_PREISE&&window.HD_PREISE.load();window.HD_LABOR&&window.HD_LABOR.load();window.HD_CHAT&&window.HD_CHAT.load();clearInterval(timer);timer=setInterval(render,60000)}
 
 /* Einladungs- und Passwort-Links: Art des Links merken, bevor supabase-js die Adresse aufräumt */
 const AUTH_HASH=new URLSearchParams((location.hash||"").replace(/^#/,""));

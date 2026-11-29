@@ -749,6 +749,7 @@ dialog.wide{width:min(860px,96vw)}
    <button data-go="preise">Preise</button>
    <button data-go="labor">Labor <span class="cnt labcnt" hidden></span></button>
    <button data-go="kalender">Kalender</button>
+   <button data-go="chat">Chat <span class="cnt chatcnt" hidden></span></button>
   </nav>
   <div class="topright">
    <span class="sync off" id="sync"><i></i><span id="syncTxt">verbinde …</span></span>
@@ -771,6 +772,7 @@ dialog.wide{width:min(860px,96vw)}
   <button data-go="preise"><svg class="i" viewBox="0 0 24 24"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10h9M4 14h9"/></svg>Preise</button>
   <button data-go="kalender"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Kalender</button>
   <button data-go="labor"><span class="mi"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3M7.5 15h9"/></svg><span class="cnt labcnt" hidden></span></span>Labor</button>
+  <button data-go="chat"><span class="mi"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="cnt chatcnt" hidden></span></span>Chat</button>
   <button id="mobTeam" class="hidden"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Team</button>
  </nav>
 </div>
@@ -809,7 +811,7 @@ dialog.wide{width:min(860px,96vw)}
 /* Supabase-Bibliothek laden – fällt automatisch auf einen zweiten Server zurück, falls einer nicht erreichbar ist */
 (function(){
  var SRC=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js","https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js","https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/supabase.min.js"];
- var APP=["app.js","preise.js","labor.js","beratung.js","kalender.js"];
+ var APP=["app.js","preise.js","labor.js","beratung.js","kalender.js","chat.js"];
  function load(src,ok,fail,ms){var s=document.createElement("script"),done=false,t=setTimeout(function(){if(!done){done=true;s.remove();fail()}},ms||6000);
   s.src=src;s.onload=function(){if(done)return;done=true;clearTimeout(t);ok()};s.onerror=function(){if(done)return;done=true;clearTimeout(t);fail()};document.head.appendChild(s)}
  function app(i){if(i>=APP.length)return;var s=document.createElement("script");s.src=APP[i];s.async=false;s.onload=function(){app(i+1)};s.onerror=function(){app(i+1)};document.body.appendChild(s)}
