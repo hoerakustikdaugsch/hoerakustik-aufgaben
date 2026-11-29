@@ -951,7 +951,9 @@ if(KUNDE){
 }
 
 window.HD_BERATUNG={defaultPlus:id=>(STAGES.find(s=>s.id===id)||{}).plus||[],render,set:(p,v)=>{set(p,v);changed();rr()},startWith:name=>{H().go("beratung");newConsultation();const n=String(name||"").replace(/,.*$/,"").trim();if(n){AK.q=n;akSearch(n);H().rerender()}}};
+
+/* Abschluss: geplante Termine automatisch auffrischen (beim Zurückkehren in die App und alle 2 Minuten).
+   Muss innerhalb dieses Moduls stehen, damit mode, step, S, AK & Co. erreichbar sind. */
+const freshUpcoming=()=>{if(mode==="edit"&&step===8&&S.kunde&&S.kunde.akuwinId&&!AK.upLoading&&document.visibilityState==="visible"&&active()){AK.busy=null;akUpcoming(true)}};
+document.addEventListener("visibilitychange",freshUpcoming);setInterval(freshUpcoming,120000);
 })();
-/* Abschluss: geplante Termine automatisch auffrischen (beim Zurückkehren in die App und alle 2 Minuten) */
-(function(){const fresh=()=>{if(mode==="edit"&&step===8&&S.kunde&&S.kunde.akuwinId&&!AK.upLoading&&document.visibilityState==="visible"&&active()){AK.busy=null;akUpcoming(true)}};
- document.addEventListener("visibilitychange",fresh);setInterval(fresh,120000)})();
