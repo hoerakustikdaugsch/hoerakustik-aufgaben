@@ -13,6 +13,8 @@ create table if not exists public.device_catalog (
   source        text,
   imported_at   timestamptz not null default now()
 );
+alter table public.device_catalog add column if not exists category text;
+alter table public.device_catalog add column if not exists note text;
 create index if not exists device_catalog_man_idx on public.device_catalog (lower(manufacturer), lower(model));
 
 -- Verknüpfung Portfolio-Gerät ↔ Datenbank-Eintrag
