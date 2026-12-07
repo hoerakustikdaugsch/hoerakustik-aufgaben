@@ -549,6 +549,18 @@ dialog.wide{width:min(860px,96vw)}
  .cktabs button[aria-pressed=true]{background:var(--deep);color:#fff}
  .cockpit{grid-template-columns:1fr}.ckcol{display:none;min-height:0}.ckcol.show{display:flex}
 }
+/* Geräte-Datenbank & Excel-Import */
+.dbbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.dbbar .search{flex:1;min-width:240px}.dbbar select{width:auto;min-width:200px}
+.dbup{cursor:pointer}
+.dbsel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:10px 14px;margin-bottom:10px;box-shadow:inset 3px 0 0 var(--forest)}
+.dbtable td{vertical-align:middle}.dbtable td.num,.dbtable th.num,.impprev .num{text-align:right;white-space:nowrap}.dbtable input[type=checkbox]{width:18px;height:18px;min-height:0}
+.btn.small{min-height:34px;padding:4px 12px;font-size:14px}
+.tag.ok{background:#E7F1ED;color:var(--deep);border:0;font-weight:700;white-space:nowrap}
+.impsheet{width:min(860px,100%);box-sizing:border-box;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.impgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.impprev{overflow-x:auto;background:var(--soft);border-radius:14px;padding:6px 10px}.impprev .ptable{min-width:600px}
+.impsum{margin:0}
+@media(max-width:640px){.impgrid{grid-template-columns:1fr}.dbbar select,.dbbar .dbup{width:100%;justify-content:center}}
 /* Mehrwert je Stufe (Preistool) */
 .nutzen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .ncard{background:#fff;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}

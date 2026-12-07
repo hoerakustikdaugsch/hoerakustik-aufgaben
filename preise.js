@@ -9,7 +9,7 @@ const STAGES=[
  {id:"exzellenz",name:"Exzellenz",sub:"Souverän hören, auch wenn es lebhaft wird"},
  {id:"perfektion",name:"Perfektion",sub:"Höchste Technik für höchste Ansprüche"}];
 const FORMS=["RIC (Ex-Hörer)","HdO","HdO mit Schlauch","IdO","CIC / IIC"];
-const st={bands:[],extras:[],devices:[],gkv:690,plus:{},sub:"geraete",q:"",stage:"",loaded:false,missing:false,
+const st={bands:[],extras:[],devices:[],catalog:[],catMissing:false,catQ:"",catMan:"",catLimit:150,catSel:new Set(),imp:null,gkv:690,plus:{},sub:"geraete",q:"",stage:"",loaded:false,missing:false,
  calc:{device:"",ins:"gkv",count:2,otos:0},editing:null,chan:null};
 const H=()=>window.HD;
 const eur=n=>(Math.round(n*100)/100).toLocaleString("de-DE",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+" €";
@@ -43,8 +43,18 @@ async function load(){
  st.missing=false;st.bands=b.data;st.extras=e.data;st.devices=d.data;
  const g=(s.data||[]).find(x=>x.key==="gkv_share_per_side");if(g)st.gkv=Number(g.value);
  const pl=(s.data||[]).find(x=>x.key==="stage_plus");st.plus=pl&&pl.value&&typeof pl.value==="object"?pl.value:{};
+ await loadCatalog(sb);
  st.loaded=true;st.loading=false;H().rerender();
- if(!st.chan){st.chan=sb.channel("hd-preise");["price_bands","extras","devices","settings"].forEach(t=>st.chan.on("postgres_changes",{event:"*",schema:"public",table:t},()=>{clearTimeout(st.rt);st.rt=setTimeout(load,300)}));st.chan.subscribe()}
+ if(!st.chan){st.chan=sb.channel("hd-preise");["price_bands","extras","devices","settings","device_catalog"].forEach(t=>st.chan.on("postgres_changes",{event:"*",schema:"public",table:t},()=>{clearTimeout(st.rt);st.rt=setTimeout(load,300)}));st.chan.subscribe()}
+}
+async function loadCatalog(sb){
+ const all=[];
+ for(let from=0;from<20000;from+=1000){
+  const{data,error}=await sb.from("device_catalog").select("*").order("manufacturer").order("model").range(from,from+999);
+  if(error){st.catMissing=true;st.catalog=[];return}
+  all.push(...data);if(data.length<1000)break;
+ }
+ st.catMissing=false;st.catalog=all;
 }
 async function up(table,row,ok){
  const{error}=await H().sb.from(table).upsert(row);
@@ -114,6 +124,150 @@ function extrasTab(){
   <td><select data-p-extra="${esc(x.id)}" data-f="billing"><option value="side" ${x.billing==="side"?"selected":""}>je Seite</option><option value="fitting" ${x.billing==="fitting"?"selected":""}>1× je Versorgung</option></select></td>
   <td><input data-p-extra="${esc(x.id)}" data-f="note" value="${esc(x.note||"")}"></td></tr>`).join("")}</tbody></table></div>`;
 }
+/* ---------- Geräte-Datenbank (Excel-Import) → Portfolio ---------- */
+const keyOf=(m,mo)=>String(m||"").trim().toLowerCase()+"|"+String(mo||"").trim().toLowerCase().replace(/\s+/g," ");
+const portOf=c=>st.devices.find(d=>d.catalog_id===c.id)||st.devices.find(d=>keyOf(d.manufacturer,d.model)===keyOf(c.manufacturer,c.model));
+const vkOf=ek=>{const b=ek!=null?bandFor(Number(ek)):null;return b?{b,vk:Number(b.vk_private)}:null};
+function parseEk(v){
+ if(v==null||v==="")return null;if(typeof v==="number")return isFinite(v)?Math.round(v*100)/100:null;
+ let t=String(v).replace(/[€\s]|EUR/gi,"");if(!t)return null;
+ if(t.includes(",")&&t.includes("."))t=t.lastIndexOf(",")>t.lastIndexOf(".")?t.replace(/\./g,"").replace(",","."):t.replace(/,/g,"");
+ else if(t.includes(","))t=t.replace(",",".");
+ const n=parseFloat(t);return isFinite(n)?Math.round(n*100)/100:null;
+}
+function formGuess(t){
+ const x=String(t||"").toLowerCase();
+ if(/\b(cic|iic)\b/.test(x))return "CIC / IIC";
+ if(/\b(ido|ite|itc|im-ohr|in-the-ear)\b/.test(x))return "IdO";
+ if(/schlauch|tube|\bsp\b|\bup\b/.test(x)&&/hdo|bte/.test(x))return "HdO mit Schlauch";
+ if(/\b(hdo|bte)\b/.test(x))return "HdO";
+ return "RIC (Ex-Hörer)";
+}
+const filteredCat=()=>{const q=st.catQ.toLowerCase().trim();return st.catalog.filter(c=>(!st.catMan||c.manufacturer===st.catMan)&&(!q||[c.manufacturer,c.model,c.form,c.article_no].join(" ").toLowerCase().includes(q)))};
+function dbTab(){
+ if(st.catMissing)return `<div class="empty"><p><b>Die Geräte-Datenbank ist noch nicht eingerichtet.</b><br>Bitte <code>sql/008_geraete_datenbank.sql</code> einmal im Supabase SQL-Editor ausführen, dann diese Seite neu laden.</p></div>`;
+ const mans=[...new Set(st.catalog.map(c=>c.manufacturer))].sort((a,b)=>a.localeCompare(b,"de"));
+ const list=filteredCat(),shown=list.slice(0,st.catLimit),sel=[...st.catSel].filter(id=>st.catalog.some(c=>c.id===id));
+ const head=`<div class="dbbar"><label class="search">${svg("search")}<input id="p_cq" type="search" placeholder="Hersteller, Bezeichnung oder Art.-Nr. suchen …" value="${esc(st.catQ)}" aria-label="Datenbank durchsuchen"></label>
+  <select id="p_cman" aria-label="Hersteller"><option value="">Alle Hersteller (${st.catalog.length})</option>${mans.map(m=>`<option ${st.catMan===m?"selected":""}>${esc(m)}</option>`).join("")}</select>
+  <label class="btn primary dbup">${svg("plus")}Excel-Liste hochladen<input type="file" id="p_file" accept=".xlsx,.xls,.xlsm,.csv" hidden></label></div>`;
+ if(!st.catalog.length)return head+`<div class="empty"><p><b>Noch keine Geräte in der Datenbank.</b><br>Lade eine Preisliste als Excel (.xlsx) oder CSV hoch. Du ordnest einmal zu, welche Spalte Hersteller, Bezeichnung und EK ist – der VK wird über deine Preiskategorien berechnet. Was du offiziell anbietest, übernimmst du dann mit „Ins Portfolio“.</p></div>`;
+ const allOn=shown.length&&shown.every(c=>st.catSel.has(c.id));
+ return head+`${sel.length?`<div class="dbsel"><b>${sel.length} ausgewählt</b><button type="button" class="btn primary" data-db-addsel>Ins Portfolio übernehmen</button><button type="button" class="btn" data-db-delsel>Aus Datenbank löschen</button><button type="button" class="linkbtn" data-db-clear>Auswahl aufheben</button></div>`:""}
+ <div class="pcard scroll"><table class="ptable dbtable"><thead><tr><th><input type="checkbox" data-db-all ${allOn?"checked":""} aria-label="Alle sichtbaren auswählen"></th><th>Hersteller</th><th>Bezeichnung</th><th>Bauform</th><th class="num">EK</th><th class="num">VK privat / Seite</th><th>Stufe</th><th>Portfolio</th></tr></thead><tbody>
+ ${shown.map(c=>{const v=vkOf(c.ek),p=portOf(c);return `<tr><td><input type="checkbox" data-db-sel="${esc(c.id)}" ${st.catSel.has(c.id)?"checked":""} aria-label="${esc(c.model)} auswählen"></td>
+  <td>${esc(c.manufacturer)}</td><td><b>${esc(c.model)}</b>${c.article_no?`<small class="muted"> · ${esc(c.article_no)}</small>`:""}</td><td>${esc(c.form||"")}</td>
+  <td class="num">${c.ek!=null?eur(Number(c.ek)):"–"}</td><td class="num"><b>${v?eur(v.vk):"–"}</b></td><td>${v?esc(stageName(v.b.stage)):'<span class="muted">ohne Kategorie</span>'}</td>
+  <td>${p?`<span class="tag ok">✓ ${p.active===false?"inaktiv":"im Portfolio"}</span>`:`<button type="button" class="btn light small" data-db-add="${esc(c.id)}">Ins Portfolio</button>`}</td></tr>`}).join("")}</tbody></table>
+ ${list.length>shown.length?`<button type="button" class="linkbtn" data-db-more>Weitere ${Math.min(150,list.length-shown.length)} von ${list.length-shown.length} anzeigen</button>`:""}
+ ${!list.length?`<p class="muted">Keine Treffer.</p>`:""}</div>`;
+}
+async function addToPortfolio(ids){
+ const items=ids.map(id=>st.catalog.find(c=>c.id===id)).filter(c=>c&&!portOf(c));
+ if(!items.length){H().toast("Schon im Portfolio");return}
+ const noEk=items.filter(c=>c.ek==null);if(noEk.length){H().toast(`${noEk.length} ohne EK übersprungen – bitte EK in der Liste ergänzen`)}
+ const rows=items.filter(c=>c.ek!=null).map(c=>{const form=formGuess((c.form||"")+" "+c.model),m=c.manufacturer.toLowerCase();
+  const ch=st.extras.find(x=>x.kind==="charger"&&x.name.toLowerCase().includes(m));
+  const akku=!/\b(312|13|10|675)\b/.test(c.model)||/\br\b|akku|li|charge|rechargeable/i.test(c.model);
+  return{id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),manufacturer:c.manufacturer,model:c.model,form,power:akku?"Akku":"Batterie",ek:Number(c.ek),
+   receiver:form.startsWith("RIC"),otoplastic:false,charger_id:akku&&ch?ch.id:null,active:true,catalog_id:c.id,updated_at:new Date().toISOString()}});
+ if(!rows.length)return;
+ let{error}=await H().sb.from("devices").insert(rows);
+ if(error&&/catalog_id/.test(error.message||"")){rows.forEach(r=>delete r.catalog_id);({error}=await H().sb.from("devices").insert(rows))}
+ if(error){H().toast("Nicht übernommen: "+error.message);return}
+ st.devices.push(...rows);st.catSel.clear();H().rerender();
+ H().toast(rows.length===1?`${rows[0].manufacturer} ${rows[0].model} ist jetzt im Portfolio`:`${rows.length} Geräte ins Portfolio übernommen`);
+}
+async function deleteFromCatalog(ids){
+ if(!await H().ask("Aus der Datenbank löschen?",`${ids.length} Einträge werden aus der Geräte-Datenbank entfernt. Geräte im Portfolio bleiben erhalten.`,"Löschen"))return;
+ for(let i=0;i<ids.length;i+=200){const{error}=await H().sb.from("device_catalog").delete().in("id",ids.slice(i,i+200));if(error){H().toast("Löschen fehlgeschlagen: "+error.message);break}}
+ st.catalog=st.catalog.filter(c=>!ids.includes(c.id));st.catSel.clear();H().rerender();H().toast("Gelöscht");
+}
+
+/* Excel/CSV lesen – SheetJS wird erst beim Hochladen geladen (mit Ausweich-Servern) */
+function loadXLSX(){
+ if(window.XLSX)return Promise.resolve(window.XLSX);
+ const urls=["https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js","https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
+ return urls.reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=u;sc.onload=()=>window.XLSX?ok(window.XLSX):no();sc.onerror=no;document.head.appendChild(sc)})),Promise.reject()).catch(()=>{throw new Error("Excel-Leser konnte nicht geladen werden (keine Internetverbindung?)")});
+}
+const FIELDS=[["man","Hersteller",/hersteller|marke|manufacturer|brand|fabrikat/],["model","Bezeichnung",/bezeichnung|modell|model|produkt|artikelbez|beschreibung|description|name|typ/],["ek","EK (Einkaufspreis)",/^ek\b|ek[ -]?preis|einkauf|netto|hap|händler|price|preis/],["form","Bauform",/bauform|form|style|gehäuse/],["art","Artikel-Nr.",/art.*nr|artikelnummer|artikel-nr|sku|bestell|^nr/]];
+function guessMap(head){
+ const m={},used=new Set(),h=head.map(x=>String(x||"").trim().toLowerCase());
+ FIELDS.forEach(([k,,re])=>{let i=-1;
+  if(k==="ek"){i=h.findIndex((x,j)=>!used.has(j)&&/^ek\b|ek[ -]?preis|einkauf/.test(x));if(i<0)i=h.findIndex((x,j)=>!used.has(j)&&/netto|hap|händler/.test(x))}
+  if(i<0)i=h.findIndex((x,j)=>!used.has(j)&&re.test(x));
+  m[k]=i;if(i>=0)used.add(i)});
+ return m;
+}
+async function startImport(file){
+ let X;try{X=await loadXLSX()}catch(e){H().toast(e.message);return}
+ try{
+  const buf=await file.arrayBuffer(),wb=X.read(buf,{type:"array"});
+  st.imp={file:file.name,wb,sheet:wb.SheetNames[0],headRow:0,map:{},fixedMan:"",updPort:true,purge:false,busy:false};
+  pickSheet(st.imp.sheet);openImport();
+ }catch(e){H().toast("Datei konnte nicht gelesen werden: "+(e.message||e))}
+}
+function pickSheet(name){
+ const im=st.imp;im.sheet=name;im.rows=window.XLSX.utils.sheet_to_json(im.wb.Sheets[name],{header:1,raw:true,defval:""}).filter(r=>r.some(c=>String(c).trim()!==""));
+ let hr=0;for(let i=0;i<Math.min(30,im.rows.length);i++){const g=guessMap(im.rows[i]);if((g.model>=0)+(g.ek>=0)+(g.man>=0)>=2){hr=i;break}}
+ im.headRow=hr;im.map=guessMap(im.rows[hr]||[]);
+}
+function impRows(){
+ const im=st.imp,m=im.map,cell=(r,i)=>i>=0?String(r[i]??"").trim():"";
+ return im.rows.slice(im.headRow+1).map(r=>({manufacturer:cell(r,m.man)||im.fixedMan.trim(),model:cell(r,m.model),ek:m.ek>=0?parseEk(r[m.ek]):null,form:cell(r,m.form)||null,article_no:cell(r,m.art)||null})).filter(x=>x.model&&x.manufacturer);
+}
+function impHtml(){
+ const im=st.imp,head=im.rows[im.headRow]||[],cols=head.map((h,i)=>({i,l:`${String.fromCharCode(65+(i%26))}${i>=26?Math.floor(i/26):""}: ${String(h||"").trim()||"(leer)"}`}));
+ const rows=impRows(),noEk=rows.filter(r=>r.ek==null).length,keys=new Set(st.catalog.map(c=>keyOf(c.manufacturer,c.model)));
+ const upd=rows.filter(r=>keys.has(keyOf(r.manufacturer,r.model))).length;
+ const sel=(k,lbl,req)=>`<label>${lbl}${req?" *":""}<select data-imp-map="${k}"><option value="-1">– keine –</option>${cols.map(c=>`<option value="${c.i}" ${im.map[k]===c.i?"selected":""}>${esc(c.l)}</option>`).join("")}</select></label>`;
+ return `<h3>Excel-Liste importieren</h3><p class="muted">${esc(im.file)} · ${im.rows.length} Zeilen</p>
+ <div class="impgrid">${im.wb.SheetNames.length>1?`<label>Tabellenblatt<select id="imp_sheet">${im.wb.SheetNames.map(n=>`<option ${n===im.sheet?"selected":""}>${esc(n)}</option>`).join("")}</select></label>`:""}
+  <label>Überschriften in Zeile<input type="number" id="imp_head" min="1" max="${im.rows.length}" value="${im.headRow+1}"></label>
+  ${sel("man","Hersteller-Spalte")}<label>Hersteller für alle Zeilen<input id="imp_fman" value="${esc(im.fixedMan)}" placeholder="falls die Liste keine Hersteller-Spalte hat"></label>
+  ${sel("model","Bezeichnung",1)}${sel("ek","EK je Gerät",1)}${sel("form","Bauform")}${sel("art","Artikel-Nr.")}</div>
+ <div class="impprev"><table class="ptable"><thead><tr><th>Hersteller</th><th>Bezeichnung</th><th>Bauform</th><th class="num">EK</th><th class="num">VK / Seite</th><th>Stufe</th></tr></thead><tbody>
+  ${rows.slice(0,8).map(r=>{const v=vkOf(r.ek);return `<tr><td>${esc(r.manufacturer)}</td><td>${esc(r.model)}</td><td>${esc(r.form||"")}</td><td class="num">${r.ek!=null?eur(r.ek):'<span class="late">fehlt</span>'}</td><td class="num">${v?eur(v.vk):"–"}</td><td>${v?esc(stageName(v.b.stage)):"–"}</td></tr>`}).join("")||`<tr><td colspan="6" class="muted">Noch keine gültigen Zeilen – bitte Bezeichnung und Hersteller zuordnen.</td></tr>`}</tbody></table></div>
+ <p class="impsum"><b>${rows.length}</b> Geräte erkannt${upd?` · ${upd} schon in der Datenbank (werden aktualisiert)`:""}${noEk?` · <span class="late">${noEk} ohne EK</span>`:""}</p>
+ <label class="pcheck"><input type="checkbox" id="imp_upd" ${im.updPort?"checked":""}> Neuen EK auch bei Geräten im Portfolio übernehmen</label>
+ <label class="pcheck"><input type="checkbox" id="imp_purge" ${im.purge?"checked":""}> Geräte dieser Hersteller, die nicht mehr in der Liste stehen, aus der Datenbank entfernen</label>
+ <div class="actions"><button type="button" class="btn" data-imp-cancel>Abbrechen</button><button type="button" class="btn primary" data-imp-go ${rows.length&&!im.busy?"":"disabled"}>${im.busy?"Wird importiert …":`${rows.length} Geräte importieren`}</button></div>`;
+}
+function paintImport(){const b=document.getElementById("impBody");if(b)b.innerHTML=impHtml()}
+function openImport(){
+ let dlg=document.getElementById("impDlg");
+ if(!dlg){document.body.insertAdjacentHTML("beforeend",`<dialog id="impDlg"><div class="sheet impsheet" id="impBody"></div></dialog>`);dlg=document.getElementById("impDlg");
+  dlg.addEventListener("click",e=>{if(e.target.closest("[data-imp-cancel]")){dlg.close();st.imp=null}if(e.target.closest("[data-imp-go]"))runImport()});
+  dlg.addEventListener("change",e=>{const t=e.target,im=st.imp;if(!im)return;
+   if(t.dataset.impMap){im.map[t.dataset.impMap]=Number(t.value)}
+   else if(t.id==="imp_sheet")pickSheet(t.value);
+   else if(t.id==="imp_head"){const n=Math.max(1,Math.min(im.rows.length,Number(t.value)||1));im.headRow=n-1;im.map=guessMap(im.rows[n-1]||[])}
+   else if(t.id==="imp_fman")im.fixedMan=t.value;
+   else if(t.id==="imp_upd")im.updPort=t.checked;else if(t.id==="imp_purge")im.purge=t.checked;
+   paintImport()});
+ }
+ paintImport();dlg.showModal();
+}
+async function runImport(){
+ const im=st.imp,sb=H().sb;if(!im||im.busy)return;
+ const byKey=new Map();impRows().forEach(r=>byKey.set(keyOf(r.manufacturer,r.model),r));
+ const rows=[...byKey.values()],old=new Map(st.catalog.map(c=>[keyOf(c.manufacturer,c.model),c])),now=new Date().toISOString();
+ const out=rows.map(r=>{const o=old.get(keyOf(r.manufacturer,r.model));return{id:o?o.id:(crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())),...r,source:im.file,imported_at:now}});
+ im.busy=true;paintImport();
+ for(let i=0;i<out.length;i+=500){const{error}=await sb.from("device_catalog").upsert(out.slice(i,i+500));if(error){im.busy=false;paintImport();H().toast("Import abgebrochen: "+error.message);return}}
+ let portUpd=0;
+ if(im.updPort)for(const d of st.devices){const r=byKey.get(keyOf(d.manufacturer,d.model))||out.find(x=>x.id===d.catalog_id);
+  if(r&&r.ek!=null&&Number(d.ek)!==r.ek){const{error}=await sb.from("devices").update({ek:r.ek,updated_at:now}).eq("id",d.id);if(!error){d.ek=r.ek;portUpd++}}}
+ let purged=0;
+ if(im.purge){const mans=new Set(rows.map(r=>r.manufacturer.toLowerCase())),keep=new Set(out.map(r=>r.id));
+  const gone=st.catalog.filter(c=>mans.has(c.manufacturer.toLowerCase())&&!keep.has(c.id)).map(c=>c.id);
+  for(let i=0;i<gone.length;i+=200){const{error}=await sb.from("device_catalog").delete().in("id",gone.slice(i,i+200));if(!error)purged+=Math.min(200,gone.length-i)}}
+ const neu=out.filter(r=>!old.has(keyOf(r.manufacturer,r.model))).length;
+ document.getElementById("impDlg").close();st.imp=null;
+ await loadCatalog(sb);st.sub="db";H().rerender();
+ H().toast(`Import fertig: ${neu} neu, ${out.length-neu} aktualisiert${portUpd?`, ${portUpd} Portfolio-Preise angepasst`:""}${purged?`, ${purged} entfernt`:""}`);
+}
+
 /* ---------- Mehrwert je Technikstufe (für Leistungstreppe & Broschüre) ---------- */
 const defPlus=id=>{const B=window.HD_BERATUNG;return B&&B.defaultPlus?B.defaultPlus(id):[]};
 const curPlus=id=>Array.isArray(st.plus[id])&&st.plus[id].length?st.plus[id]:defPlus(id);
@@ -134,9 +288,9 @@ function render(){
  if(!st.loaded)return `<div class="empty"><p>Preise werden geladen …</p></div>`;
  if(st.missing)return `<div class="bar"><h2>Preise</h2></div><div class="empty"><p><b>Die Preis-Tabellen sind noch nicht eingerichtet.</b><br>Bitte das Skript <code>sql/002_preise.sql</code> einmal im Supabase SQL-Editor ausführen, dann diese Seite neu laden.</p></div>`;
  const tab=(id,l)=>`<button data-p-sub="${id}" aria-pressed="${st.sub===id}">${l}</button>`;
- return `<div class="bar"><h2>Preise</h2><div class="tabs ptabs" role="group" aria-label="Bereich">${tab("geraete","Geräte")}${tab("stufen","Preiskategorien")}${tab("extras","Zusatzpositionen")}${tab("nutzen","Mehrwert je Stufe")}</div>
-  ${st.sub==="nutzen"?"":`<button class="btn primary" data-p-new style="margin-left:auto">${svg("plus")}Gerät anlegen</button>`}</div>`+
-  (st.sub==="nutzen"?nutzenTab():stageStrip()+(st.sub==="stufen"?bandsTab():st.sub==="extras"?extrasTab():devicesTab()));
+ return `<div class="bar"><h2>Preise</h2><div class="tabs ptabs" role="group" aria-label="Bereich">${tab("geraete","Portfolio")}${tab("db","Datenbank")}${tab("stufen","Preiskategorien")}${tab("extras","Zusatzpositionen")}${tab("nutzen","Mehrwert je Stufe")}</div>
+  ${st.sub==="nutzen"||st.sub==="db"?"":`<button class="btn primary" data-p-new style="margin-left:auto">${svg("plus")}Gerät anlegen</button>`}</div>`+
+  (st.sub==="nutzen"?nutzenTab():st.sub==="db"?dbTab():stageStrip()+(st.sub==="stufen"?bandsTab():st.sub==="extras"?extrasTab():devicesTab()));
 }
 
 /* ---------- Geräte-Dialog ---------- */
@@ -193,16 +347,25 @@ document.addEventListener("click",e=>{
  const s=el.closest("[data-p-sub]");if(s){st.sub=s.dataset.pSub;H().rerender();return}
  const g=el.closest("[data-p-stage]");if(g){st.stage=st.stage===g.dataset.pStage?"":g.dataset.pStage;st.sub="geraete";H().rerender();return}
  if(el.closest("[data-p-new]")){openDevice();return}
+ const da=el.closest("[data-db-add]");if(da){addToPortfolio([da.dataset.dbAdd]);return}
+ if(el.closest("[data-db-addsel]")){addToPortfolio([...st.catSel]);return}
+ if(el.closest("[data-db-delsel]")){deleteFromCatalog([...st.catSel]);return}
+ if(el.closest("[data-db-clear]")){st.catSel.clear();H().rerender();return}
+ if(el.closest("[data-db-more]")){st.catLimit+=150;H().rerender();return}
  const na=el.closest("[data-n-add]");if(na){const id=na.dataset.nAdd;st.plus={...st.plus,[id]:[...curPlus(id),""]};H().rerender();setTimeout(()=>{const ins=document.querySelectorAll(`[data-n-stage="${id}"]`);ins[ins.length-1]?.focus()},30);return}
  const nd=el.closest("[data-n-del]");if(nd){const id=nd.dataset.nDel,l=[...curPlus(id)];l.splice(Number(nd.dataset.nI),1);savePlus(id,l.filter(Boolean).length?l.filter(Boolean):[]);return}
  const nr=el.closest("[data-n-reset]");if(nr){H().ask("Standard wiederherstellen?",`Die eigenen Punkte für ${STAGES.find(s=>s.id===nr.dataset.nReset).name} werden durch die Standardtexte ersetzt.`,()=>savePlus(nr.dataset.nReset,[]));return}
  const c=el.closest("[data-p-calc]");if(c){const k=c.dataset.pCalc;st.calc[k]=k==="ins"?c.dataset.v:Number(c.dataset.v);H().rerender();return}
  const d=el.closest("[data-p-dev]");if(d){const dev=st.devices.find(x=>x.id===d.dataset.pDev);if(dev){st.calc.device=dev.id;openDevice(dev)}}
 });
-document.addEventListener("input",e=>{if(e.target.id==="p_q"){st.q=e.target.value;H().rerender()}});
+document.addEventListener("input",e=>{if(e.target.id==="p_q"){st.q=e.target.value;H().rerender()}if(e.target.id==="p_cq"){st.catQ=e.target.value;st.catLimit=150;H().rerender()}});
 document.addEventListener("change",async e=>{
  const t=e.target;if(!H()||H().page()!=="preise")return;
  if(t.id==="p_calcdev"){st.calc.device=t.value;H().rerender();return}
+ if(t.id==="p_file"){const f=t.files&&t.files[0];t.value="";if(f)startImport(f);return}
+ if(t.id==="p_cman"){st.catMan=t.value;st.catLimit=150;H().rerender();return}
+ if(t.dataset.dbSel){t.checked?st.catSel.add(t.dataset.dbSel):st.catSel.delete(t.dataset.dbSel);H().rerender();return}
+ if(t.dataset.dbAll!==undefined){filteredCat().slice(0,st.catLimit).forEach(c=>t.checked?st.catSel.add(c.id):st.catSel.delete(c.id));H().rerender();return}
  if(t.dataset.nStage){const id=t.dataset.nStage,l=[...curPlus(id)];l[Number(t.dataset.nI)]=t.value.trim();await savePlus(id,l.filter(Boolean));return}
  if(t.dataset.pGkv!==undefined){const v=num(t.value);if(v==null)return H().toast("Bitte eine Zahl eingeben");st.gkv=v;await up("settings",{key:"gkv_share_per_side",value:v},"Kassenanteil gespeichert");H().rerender();return}
  const isB=t.dataset.pBand,isX=t.dataset.pExtra;if(!isB&&!isX)return;
