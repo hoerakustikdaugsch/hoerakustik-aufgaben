@@ -22,10 +22,15 @@ function bandFor(ek){
  return b.find(x=>ek>=Number(x.ek_from)&&(x.ek_to==null||ek<=Number(x.ek_to)))||null;
 }
 const share=vk=>Math.max(0,vk-st.gkv);
-function stageFrom(stage){const bs=st.bands.filter(b=>b.stage===stage);if(!bs.length)return null;const vk=Math.min(...bs.map(b=>Number(b.vk_private)));return{vk,gkv:share(vk)}}
+// VK privat je Seite: händisch festgelegter Wert des Geräts, sonst der VK seiner Preiskategorie
+const hasOwnVk=d=>d&&d.vk_override!=null&&d.vk_override!==""&&isFinite(Number(d.vk_override));
+function vkFor(d){if(hasOwnVk(d))return Number(d.vk_override);const b=d?bandFor(Number(d.ek)):null;return b?Number(b.vk_private):null}
+function stageFrom(stage){const bs=st.bands.filter(b=>b.stage===stage);if(!bs.length)return null;
+ const own=st.devices.filter(d=>d.active!==false&&hasOwnVk(d)&&bandFor(Number(d.ek))?.stage===stage).map(d=>Number(d.vk_override));
+ const vk=Math.min(...bs.map(b=>Number(b.vk_private)),...own);return{vk,gkv:share(vk)}}
 function quote(dev,ins,count,otos){
  const band=bandFor(Number(dev.ek));if(!band)return null;
- const vk=Number(band.vk_private),per=ins==="privat"?vk:share(vk),lines=[];
+ const vk=vkFor(dev),per=ins==="privat"?vk:share(vk),lines=[];
  lines.push({label:`${count} × Hörsystem ${dev.manufacturer} ${dev.model}${ins==="gkv"?" (Eigenanteil)":""}`,amount:per*count,per});
  const pick=x=>Number(ins==="privat"?x.price_private:x.price_gkv);
  if(dev.receiver){const x=st.extras.find(e=>e.kind==="receiver");if(x)lines.push({label:`${count} × ${x.name}`,amount:pick(x)*count})}
@@ -57,7 +62,8 @@ async function loadCatalog(sb){
  st.catMissing=false;st.catalog=all;
 }
 async function up(table,row,ok){
- const{error}=await H().sb.from(table).upsert(row);
+ let{error}=await H().sb.from(table).upsert(row);
+ if(error&&/vk_override/.test(error.message||"")){const r={...row};delete r.vk_override;({error}=await H().sb.from(table).upsert(r));if(!error)H().toast("Gespeichert – abweichender VK braucht noch sql/009 in Supabase")}
  if(error){H().toast("Nicht gespeichert: "+error.message);load();return false}
  if(ok)H().toast(ok);return true;
 }
@@ -71,13 +77,14 @@ function stageStrip(){
    <span class="pcount">${n} ${n===1?"Gerät":"Geräte"}</span></button>`}).join("")}</div>`;
 }
 function deviceRow(d){
- const b=bandFor(Number(d.ek)),ch=st.extras.find(e=>e.id===d.charger_id);
+ const b=bandFor(Number(d.ek)),ch=st.extras.find(e=>e.id===d.charger_id),vk=vkFor(d),own=hasOwnVk(d);
+ const same=b?st.devices.filter(x=>x.id!==d.id&&x.active!==false&&bandFor(Number(x.ek))?.id===b.id).length:0;
  const chips=[d.receiver?"Ex-Hörer":"",ch?ch.name:"",d.otoplastic?"Otoplastik":""].filter(Boolean).map(c=>`<span class="tag">${esc(c)}</span>`).join("");
  return `<article class="prow${d.active?"":" off"}" data-p-dev="${esc(d.id)}">
   <div class="body"><span class="title">${esc(d.manufacturer)} ${esc(d.model)}</span>
-   <div class="meta"><span>${esc(d.form)}</span><span>${esc(d.power)}</span>${b?`<span class="tag work">${esc(b.name)}</span>`:'<span class="tag hot">keine Kategorie</span>'}${chips}${d.active?"":'<span class="tag wait">inaktiv</span>'}</div></div>
-  <div class="pprice">${b?`<b>${eur(share(Number(b.vk_private)))}</b><small>Kasse / Seite</small>`:""}</div>
-  <div class="pprice">${b?`<b>${eur(Number(b.vk_private))}</b><small>privat / Seite</small>`:""}</div>
+   <div class="meta"><span>${esc(d.form)}</span><span>${esc(d.power)}</span>${b?`<span class="tag work">${esc(b.name)}</span>`:'<span class="tag hot">keine Kategorie</span>'}${own?'<span class="tag ok">VK manuell</span>':same&&d.active!==false?`<span class="tag" title="Weitere Geräte in derselben Preiskategorie haben denselben VK">+${same} gleicher VK</span>`:""}${chips}${d.active?"":'<span class="tag wait">inaktiv</span>'}</div></div>
+  <div class="pprice">${vk!=null?`<b>${eur(share(vk))}</b><small>Kasse / Seite</small>`:""}</div>
+  <div class="pprice">${vk!=null?`<b>${eur(vk)}</b><small>privat / Seite${own?" ✎":""}</small>`:""}</div>
   <div class="pprice ek"><b>${eur(Number(d.ek))}</b><small>EK</small></div>
  </article>`;
 }
@@ -158,7 +165,7 @@ function dbTab(){
  const allOn=shown.length&&shown.every(c=>st.catSel.has(c.id));
  return head+`${sel.length?`<div class="dbsel"><b>${sel.length} ausgewählt</b><button type="button" class="btn primary" data-db-addsel>Ins Portfolio übernehmen</button><button type="button" class="btn" data-db-delsel>Aus Datenbank löschen</button><button type="button" class="linkbtn" data-db-clear>Auswahl aufheben</button></div>`:""}
  <div class="pcard scroll"><table class="ptable dbtable"><thead><tr><th><input type="checkbox" data-db-all ${allOn?"checked":""} aria-label="Alle sichtbaren auswählen"></th><th>Hersteller</th><th>Bezeichnung</th><th>Kategorie</th><th class="num">EK</th><th class="num">VK privat / Seite</th><th>Stufe</th><th>Portfolio</th></tr></thead><tbody>
- ${shown.map(c=>{const v=vkOf(c.ek),p=portOf(c);return `<tr><td><input type="checkbox" data-db-sel="${esc(c.id)}" ${st.catSel.has(c.id)?"checked":""} aria-label="${esc(c.model)} auswählen"></td>
+ ${shown.map(c=>{const p=portOf(c),v=p&&hasOwnVk(p)?{b:bandFor(Number(p.ek)),vk:Number(p.vk_override)}:vkOf(c.ek);return `<tr><td><input type="checkbox" data-db-sel="${esc(c.id)}" ${st.catSel.has(c.id)?"checked":""} aria-label="${esc(c.model)} auswählen"></td>
   <td>${esc(c.manufacturer)}</td><td><b>${esc(c.model)}</b>${c.article_no?`<small class="muted"> · ${esc(c.article_no)}</small>`:""}${c.note?`<small class="dbnote">${esc(c.note)}</small>`:""}</td><td>${esc(c.category||c.form||"")}</td>
   <td class="num">${c.ek!=null?eur(Number(c.ek)):"–"}</td><td class="num"><b>${v?eur(v.vk):"–"}</b></td><td>${v?esc(stageName(v.b.stage)):'<span class="muted">ohne Kategorie</span>'}</td>
   <td>${p?`<span class="tag ok">✓ ${p.active===false?"inaktiv":"im Portfolio"}</span>`:`<button type="button" class="btn light small" data-db-add="${esc(c.id)}">Ins Portfolio</button>`}</td></tr>`}).join("")}</tbody></table>
@@ -312,6 +319,7 @@ function ensureDialog(){
   <label>Bauform<select id="d_form">${FORMS.map(f=>`<option>${f}</option>`).join("")}</select></label>
   <label>Energie<select id="d_power"><option>Akku</option><option>Batterie</option></select></label>
   <label>Einkaufspreis (EK) je Gerät in €<input id="d_ek" required inputmode="decimal" placeholder="z. B. 550"></label>
+  <label>VK privat je Seite – abweichend (optional)<input id="d_vk" inputmode="decimal" placeholder="leer = VK der Preiskategorie"></label>
   <div class="ppreview full" id="d_prev"></div>
   <div class="full" style="display:grid;gap:8px"><span class="lbl">Zusatzpositionen</span>
    <label class="pcheck"><input type="checkbox" id="d_rec"> Ex-Hörer wird berechnet (je Seite)</label>
@@ -323,8 +331,11 @@ function ensureDialog(){
   <div class="actions"><button type="button" class="btn danger" id="d_del">Löschen</button><button type="button" class="btn" id="d_cancel">Abbrechen</button><button type="submit" class="btn primary">Speichern</button></div>
  </form></dialog>`);
  const $=id=>document.getElementById(id);
- const prev=()=>{const ek=num($("d_ek").value),b=ek!=null?bandFor(ek):null;
-  $("d_prev").innerHTML=ek==null?'<span>Nach Eingabe des EK siehst du hier Stufe und Preise.</span>':b?`<span>Erkannt: <b>${esc(stageName(b.stage))}</b> · Kategorie ${esc(b.name)}</span><span>Privat <b>${eur(Number(b.vk_private))}</b> / Seite · Kasse Eigenanteil <b>${eur(share(Number(b.vk_private)))}</b> / Seite</span>`:'<span style="color:var(--hot)">Für diesen EK gibt es keine Preiskategorie.</span>'};
+ const prev=()=>{const ek=num($("d_ek").value),b=ek!=null?bandFor(ek):null,own=num($("d_vk").value),vk=own!=null?own:b?Number(b.vk_private):null;
+  $("d_vk").placeholder=b?`leer = ${eur(Number(b.vk_private))} (Kategorie ${b.name})`:"leer = VK der Preiskategorie";
+  const sib=b?st.devices.filter(x=>x.id!==st.editing?.id&&bandFor(Number(x.ek))?.id===b.id).sort((a,c)=>Number(a.ek)-Number(c.ek)):[];
+  $("d_prev").innerHTML=ek==null?'<span>Nach Eingabe des EK siehst du hier Stufe und Preise.</span>':b?`<span>Erkannt: <b>${esc(stageName(b.stage))}</b> · Kategorie ${esc(b.name)} (EK ${eur(Number(b.ek_from))}${b.ek_to!=null?" – "+eur(Number(b.ek_to)):" und mehr"})</span><span>Privat <b>${eur(vk)}</b> / Seite${own!=null?" (manuell)":""} · Kasse Eigenanteil <b>${eur(share(vk))}</b> / Seite</span>${sib.length?`<span class="psib">Gleiche Kategorie im Portfolio: ${sib.map(x=>`${esc(x.manufacturer)} ${esc(x.model)} – EK ${eur(Number(x.ek))}, VK ${eur(vkFor(x))}${hasOwnVk(x)?" ✎":""}`).join(" · ")}</span>`:""}`:'<span style="color:var(--hot)">Für diesen EK gibt es keine Preiskategorie.</span>'};
+ $("d_vk").addEventListener("input",prev);
  $("d_ek").addEventListener("input",prev);
  $("d_form").addEventListener("change",()=>{if(!st.editing)$("d_rec").checked=$("d_form").value.startsWith("RIC")});
  $("d_man").addEventListener("change",()=>{if(st.editing)return;const m=$("d_man").value.toLowerCase(),c=st.extras.find(x=>x.kind==="charger"&&x.name.toLowerCase().includes(m)&&m);if(c&&$("d_power").value==="Akku")$("d_charger").value=c.id});
@@ -333,7 +344,7 @@ function ensureDialog(){
   const d=st.editing;$("devDlg").close();const{error}=await H().sb.from("devices").delete().eq("id",d.id);if(error)H().toast("Löschen fehlgeschlagen");else{st.devices=st.devices.filter(x=>x.id!==d.id);H().rerender();H().toast("Gerät gelöscht")}};
  $("devForm").addEventListener("submit",async e=>{e.preventDefault();const ek=num($("d_ek").value);if(ek==null){$("d_ek").focus();return}
   const row={...(st.editing?{id:st.editing.id}:{}),manufacturer:$("d_man").value.trim(),model:$("d_model").value.trim(),form:$("d_form").value,power:$("d_power").value,ek,
-   receiver:$("d_rec").checked,otoplastic:$("d_oto").checked,charger_id:$("d_charger").value||null,features:$("d_feat").value.trim()||null,notes:$("d_notes").value.trim()||null,active:$("d_active").checked,updated_at:new Date().toISOString()};
+   vk_override:num($("d_vk").value),receiver:$("d_rec").checked,otoplastic:$("d_oto").checked,charger_id:$("d_charger").value||null,features:$("d_feat").value.trim()||null,notes:$("d_notes").value.trim()||null,active:$("d_active").checked,updated_at:new Date().toISOString()};
   if(!row.id)row.id=crypto.randomUUID?crypto.randomUUID():String(Date.now());
   $("devDlg").close();const i=st.devices.findIndex(x=>x.id===row.id);i<0?st.devices.push(row):st.devices[i]={...st.devices[i],...row};H().rerender();
   await up("devices",row,st.editing?"Gerät gespeichert":"Gerät angelegt");});
@@ -344,7 +355,7 @@ function openDevice(d){
  $("devTitle").textContent=d?"Gerät bearbeiten":"Gerät anlegen";
  $("d_charger").innerHTML='<option value="">kein Ladegerät</option>'+st.extras.filter(x=>x.kind==="charger").map(x=>`<option value="${esc(x.id)}">${esc(x.name)} (${eur(Number(x.price_private))})</option>`).join("");
  $("d_man").value=d?.manufacturer||"";$("d_model").value=d?.model||"";$("d_form").value=d?.form||FORMS[0];$("d_power").value=d?.power||"Akku";
- $("d_ek").value=d?String(d.ek).replace(".",","):"";$("d_rec").checked=d?!!d.receiver:true;$("d_oto").checked=!!d?.otoplastic;$("d_charger").value=d?.charger_id||"";
+ $("d_ek").value=d?String(d.ek).replace(".",","):"";$("d_vk").value=hasOwnVk(d)?String(d.vk_override).replace(".",","):"";$("d_rec").checked=d?!!d.receiver:true;$("d_oto").checked=!!d?.otoplastic;$("d_charger").value=d?.charger_id||"";
  $("d_feat").value=d?.features||"";$("d_notes").value=d?.notes||"";$("d_active").checked=d?d.active!==false:true;
  $("d_del").style.display=d?"":"none";$("d_del").textContent="Löschen";delete $("d_del").dataset.sure;
  st.prev();$("devDlg").showModal();if(!d)$("d_man").focus();
@@ -384,5 +395,5 @@ document.addEventListener("change",async e=>{
  row[f]=v;await up(isB?"price_bands":"extras",{...row},"Gespeichert");H().rerender();
 });
 
-window.HD_PREISE={render,load,quote,bandFor,stageFrom,STAGES,state:st,stagePlus:id=>Array.isArray(st.plus[id])&&st.plus[id].length?st.plus[id]:null,count:()=>st.devices.filter(d=>d.active).length};
+window.HD_PREISE={render,load,quote,bandFor,vkFor,stageFrom,STAGES,state:st,stagePlus:id=>Array.isArray(st.plus[id])&&st.plus[id].length?st.plus[id]:null,count:()=>st.devices.filter(d=>d.active).length};
 })();
