@@ -151,7 +151,8 @@ function formGuess(model,cat,form){
  if(/\bhdo\b/.test(c)&&!/ric/.test(c))return "HdO";
  return "RIC (Ex-Hörer)";
 }
-const isHS=c=>!c.category||/hörsystem|cros|demo/i.test(c.category);
+// Nur Hörsysteme laufen über die EK-Preiskategorien; Zubehör, Ex-Hörer, Ladegeräte, CROS usw. haben einen freien VK
+const isHS=c=>!c.category||/hörsystem/i.test(c.category);
 const filteredCat=()=>{const q=st.catQ.toLowerCase().trim();return st.catalog.filter(c=>(!st.catMan||c.manufacturer===st.catMan)&&(st.catCat==="alle"||(st.catCat==="hs"?isHS(c):(c.category||"")===st.catCat))&&(!q||[c.manufacturer,c.model,c.form,c.article_no,c.category,c.note].join(" ").toLowerCase().includes(q)))};
 function dbTab(){
  if(st.catMissing)return `<div class="empty"><p><b>Die Geräte-Datenbank ist noch nicht eingerichtet.</b><br>Bitte <code>sql/008_geraete_datenbank.sql</code> einmal im Supabase SQL-Editor ausführen, dann diese Seite neu laden.</p></div>`;
@@ -164,16 +165,19 @@ function dbTab(){
  if(!st.catalog.length)return head+`<div class="empty"><p><b>Noch keine Geräte in der Datenbank.</b><br>Lade eine Preisliste als Excel (.xlsx) oder CSV hoch. Du ordnest einmal zu, welche Spalte Hersteller, Bezeichnung und EK ist – der VK wird über deine Preiskategorien berechnet. Was du offiziell anbietest, übernimmst du dann mit „Ins Portfolio“.</p></div>`;
  const allOn=shown.length&&shown.every(c=>st.catSel.has(c.id));
  return head+`${sel.length?`<div class="dbsel"><b>${sel.length} ausgewählt</b><button type="button" class="btn primary" data-db-addsel>Ins Portfolio übernehmen</button><button type="button" class="btn" data-db-delsel>Aus Datenbank löschen</button><button type="button" class="linkbtn" data-db-clear>Auswahl aufheben</button></div>`:""}
- <div class="pcard scroll"><table class="ptable dbtable"><thead><tr><th><input type="checkbox" data-db-all ${allOn?"checked":""} aria-label="Alle sichtbaren auswählen"></th><th>Hersteller</th><th>Bezeichnung</th><th>Kategorie</th><th class="num">EK</th><th class="num">VK privat / Seite</th><th>Stufe</th><th>Portfolio</th></tr></thead><tbody>
- ${shown.map(c=>{const p=portOf(c),v=p&&hasOwnVk(p)?{b:bandFor(Number(p.ek)),vk:Number(p.vk_override)}:vkOf(c.ek);return `<tr><td><input type="checkbox" data-db-sel="${esc(c.id)}" ${st.catSel.has(c.id)?"checked":""} aria-label="${esc(c.model)} auswählen"></td>
+ <div class="pcard scroll"><table class="ptable dbtable"><thead><tr><th><input type="checkbox" data-db-all ${allOn?"checked":""} aria-label="Alle sichtbaren auswählen"></th><th>Hersteller</th><th>Bezeichnung</th><th>Kategorie</th><th class="num">EK</th><th class="num">VK privat<br><small>Hörsystem je Seite · Zubehör je Stück</small></th><th>Stufe</th><th>Portfolio</th></tr></thead><tbody>
+ ${shown.map(c=>{const hs=isHS(c),p=hs?portOf(c):null,v=p&&hasOwnVk(p)?{b:bandFor(Number(p.ek)),vk:Number(p.vk_override)}:vkOf(c.ek);return `<tr${hs?"":' class="free"'}><td><input type="checkbox" data-db-sel="${esc(c.id)}" ${st.catSel.has(c.id)?"checked":""} aria-label="${esc(c.model)} auswählen"></td>
   <td>${esc(c.manufacturer)}</td><td><b>${esc(c.model)}</b>${c.article_no?`<small class="muted"> · ${esc(c.article_no)}</small>`:""}${c.note?`<small class="dbnote">${esc(c.note)}</small>`:""}</td><td>${esc(c.category||c.form||"")}</td>
-  <td class="num">${c.ek!=null?eur(Number(c.ek)):"–"}</td><td class="num"><b>${v?eur(v.vk):"–"}</b></td><td>${v?esc(stageName(v.b.stage)):'<span class="muted">ohne Kategorie</span>'}</td>
-  <td>${p?`<span class="tag ok">✓ ${p.active===false?"inaktiv":"im Portfolio"}</span>`:`<button type="button" class="btn light small" data-db-add="${esc(c.id)}">Ins Portfolio</button>`}</td></tr>`}).join("")}</tbody></table>
+  <td class="num">${c.ek!=null?eur(Number(c.ek)):"–"}</td>${hs?`<td class="num"><b>${v?eur(v.vk):"–"}</b></td><td>${v&&v.b?esc(stageName(v.b.stage)):'<span class="muted">ohne Kategorie</span>'}</td>
+  <td>${p?`<span class="tag ok">✓ ${p.active===false?"inaktiv":"im Portfolio"}</span>`:`<button type="button" class="btn light small" data-db-add="${esc(c.id)}">Ins Portfolio</button>`}</td>`
+  :`<td class="num"><input class="dbvk" data-db-vk="${esc(c.id)}" value="${c.vk!=null?String(c.vk).replace(".",","):""}" inputmode="decimal" placeholder="VK €" aria-label="VK für ${esc(c.model)}"></td><td><span class="tag">freier Preis</span></td><td><span class="muted">–</span></td>`}</tr>`}).join("")}</tbody></table>
  ${list.length>shown.length?`<button type="button" class="linkbtn" data-db-more>Weitere ${Math.min(150,list.length-shown.length)} von ${list.length-shown.length} anzeigen</button>`:""}
  ${!list.length?`<p class="muted">Keine Treffer.</p>`:""}</div>`;
 }
 async function addToPortfolio(ids){
- const items=ids.map(id=>st.catalog.find(c=>c.id===id)).filter(c=>c&&!portOf(c));
+ const all=ids.map(id=>st.catalog.find(c=>c.id===id)).filter(Boolean),skip=all.filter(c=>!isHS(c)).length;
+ if(skip)H().toast(`${skip} Zubehör-/Nicht-Hörsystem-Einträge übersprungen – die haben einen freien VK in der Datenbank`);
+ const items=all.filter(c=>isHS(c)&&!portOf(c));
  if(!items.length){H().toast("Schon im Portfolio");return}
  const noEk=items.filter(c=>c.ek==null);if(noEk.length){H().toast(`${noEk.length} ohne EK übersprungen – bitte EK in der Liste ergänzen`)}
  const rows=items.filter(c=>c.ek!=null).map(c=>{const form=formGuess(c.model,c.category,c.form),m=c.manufacturer.toLowerCase();
@@ -186,7 +190,7 @@ async function addToPortfolio(ids){
  if(error&&/catalog_id/.test(error.message||"")){rows.forEach(r=>delete r.catalog_id);({error}=await H().sb.from("devices").insert(rows))}
  if(error){H().toast("Nicht übernommen: "+error.message);return}
  st.devices.push(...rows);st.catSel.clear();H().rerender();
- H().toast(rows.length===1?`${rows[0].manufacturer} ${rows[0].model} ist jetzt im Portfolio`:`${rows.length} Geräte ins Portfolio übernommen`);
+ H().toast(rows.length===1?`${rows[0].model.toLowerCase().startsWith(rows[0].manufacturer.toLowerCase())?rows[0].model:rows[0].manufacturer+" "+rows[0].model} ist jetzt im Portfolio`:`${rows.length} Geräte ins Portfolio übernommen`);
 }
 async function deleteFromCatalog(ids){
  if(!await H().ask("Aus der Datenbank löschen?",`${ids.length} Einträge werden aus der Geräte-Datenbank entfernt. Geräte im Portfolio bleiben erhalten.`,"Löschen"))return;
@@ -200,7 +204,7 @@ function loadXLSX(){
  const urls=["https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js","https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
  return urls.reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=u;sc.onload=()=>window.XLSX?ok(window.XLSX):no();sc.onerror=no;document.head.appendChild(sc)})),Promise.reject()).catch(()=>{throw new Error("Excel-Leser konnte nicht geladen werden (keine Internetverbindung?)")});
 }
-const FIELDS=[["man","Hersteller",/hersteller|marke|manufacturer|brand|fabrikat/],["model","Bezeichnung",/bezeichnung|modell|model|produkt|artikelbez|beschreibung|description|name|typ/],["ek","EK (Einkaufspreis)",/^ek\b|ek[ -]?preis|einkauf|netto|hap|händler|price|preis/],["form","Bauform",/bauform|form|style|gehäuse/],["art","Artikel-Nr.",/art.*nr|artikelnummer|artikel-nr|sku|bestell|^nr/],["cat","Kategorie",/kategorie|category|gruppe|warengruppe|art$/],["note","Hinweis",/hinweis|bemerkung|anmerkung|note|info/]];
+const FIELDS=[["man","Hersteller",/hersteller|marke|manufacturer|brand|fabrikat/],["model","Bezeichnung",/bezeichnung|modell|model|produkt|artikelbez|beschreibung|description|name|typ/],["ek","EK (Einkaufspreis)",/^ek\b|ek[ -]?preis|einkauf|netto|hap|händler|price|preis/],["form","Bauform",/bauform|form|style|gehäuse/],["art","Artikel-Nr.",/art.*nr|artikelnummer|artikel-nr|sku|bestell|^nr/],["cat","Kategorie",/kategorie|category|gruppe|warengruppe|art$/],["note","Hinweis",/hinweis|bemerkung|anmerkung|note|info/],["vk","VK (nur Zubehör)",/^vk\b|verkauf/]];
 function guessMap(head){
  const m={},used=new Set(),h=head.map(x=>String(x||"").trim().toLowerCase());
  FIELDS.forEach(([k,,re])=>{let i=-1;
@@ -225,7 +229,7 @@ function pickSheet(name){
 }
 function impRows(){
  const im=st.imp,m=im.map,cell=(r,i)=>i>=0?String(r[i]??"").trim():"";
- const out=im.rows.slice(im.headRow+1).map(r=>({manufacturer:cell(r,m.man)||im.fixedMan.trim(),model:cell(r,m.model),ek:m.ek>=0?parseEk(r[m.ek]):null,form:cell(r,m.form)||null,article_no:cell(r,m.art)||null,category:cell(r,m.cat)||null,note:cell(r,m.note)||null})).filter(x=>x.model&&x.manufacturer);
+ const out=im.rows.slice(im.headRow+1).map(r=>({manufacturer:cell(r,m.man)||im.fixedMan.trim(),model:cell(r,m.model),ek:m.ek>=0?parseEk(r[m.ek]):null,form:cell(r,m.form)||null,article_no:cell(r,m.art)||null,category:cell(r,m.cat)||null,note:cell(r,m.note)||null,...(m.vk>=0?{vk:parseEk(r[m.vk])}:{})})).filter(x=>x.model&&x.manufacturer);
  // gleiche Bezeichnung mehrfach (z. B. Kinderpreis) → eindeutig machen, damit nichts überschrieben wird
  const seen=new Map();out.forEach(x=>{if(x.note&&/kinderpreis/i.test(x.note)&&!/kinder/i.test(x.model))x.model+=" (Kinderpreis)";const k=keyOf(x.manufacturer,x.model),n=(seen.get(k)||0)+1;seen.set(k,n);if(n>1)x.model+=` (${n})`});
  return out;
@@ -239,9 +243,9 @@ function impHtml(){
  <div class="impgrid">${im.wb.SheetNames.length>1?`<label>Tabellenblatt<select id="imp_sheet">${im.wb.SheetNames.map(n=>`<option ${n===im.sheet?"selected":""}>${esc(n)}</option>`).join("")}</select></label>`:""}
   <label>Überschriften in Zeile<input type="number" id="imp_head" min="1" max="${im.rows.length}" value="${im.headRow+1}"></label>
   ${sel("man","Hersteller-Spalte")}<label>Hersteller für alle Zeilen<input id="imp_fman" value="${esc(im.fixedMan)}" placeholder="falls die Liste keine Hersteller-Spalte hat"></label>
-  ${sel("model","Bezeichnung",1)}${sel("ek","EK je Gerät",1)}${sel("cat","Kategorie")}${sel("form","Bauform")}${sel("art","Artikel-Nr.")}${sel("note","Hinweis")}</div>
+  ${sel("model","Bezeichnung",1)}${sel("ek","EK je Gerät",1)}${sel("cat","Kategorie")}${sel("form","Bauform")}${sel("art","Artikel-Nr.")}${sel("note","Hinweis")}${sel("vk","VK für Zubehör (optional)")}</div>
  <div class="impprev"><table class="ptable"><thead><tr><th>Hersteller</th><th>Bezeichnung</th><th>Kategorie</th><th class="num">EK</th><th class="num">VK / Seite</th><th>Stufe</th></tr></thead><tbody>
-  ${rows.slice(0,8).map(r=>{const v=vkOf(r.ek);return `<tr><td>${esc(r.manufacturer)}</td><td>${esc(r.model)}</td><td>${esc(r.category||r.form||"")}</td><td class="num">${r.ek!=null?eur(r.ek):'<span class="late">fehlt</span>'}</td><td class="num">${v?eur(v.vk):"–"}</td><td>${v?esc(stageName(v.b.stage)):"–"}</td></tr>`}).join("")||`<tr><td colspan="6" class="muted">Noch keine gültigen Zeilen – bitte Bezeichnung und Hersteller zuordnen.</td></tr>`}</tbody></table></div>
+  ${rows.slice(0,8).map(r=>{const hs=isHS(r),v=hs?vkOf(r.ek):null;return `<tr><td>${esc(r.manufacturer)}</td><td>${esc(r.model)}</td><td>${esc(r.category||r.form||"")}</td><td class="num">${r.ek!=null?eur(r.ek):'<span class="late">fehlt</span>'}</td><td class="num">${hs?(v?eur(v.vk):"–"):r.vk!=null?eur(r.vk):"frei"}</td><td>${hs?(v?esc(stageName(v.b.stage)):"–"):"freier Preis"}</td></tr>`}).join("")||`<tr><td colspan="6" class="muted">Noch keine gültigen Zeilen – bitte Bezeichnung und Hersteller zuordnen.</td></tr>`}</tbody></table></div>
  <p class="impsum"><b>${rows.length}</b> Geräte erkannt${upd?` · ${upd} schon in der Datenbank (werden aktualisiert)`:""}${noEk?` · <span class="late">${noEk} ohne EK</span>`:""}</p>
  <label class="pcheck"><input type="checkbox" id="imp_upd" ${im.updPort?"checked":""}> Neuen EK auch bei Geräten im Portfolio übernehmen</label>
  <label class="pcheck"><input type="checkbox" id="imp_purge" ${im.purge?"checked":""}> Geräte dieser Hersteller, die nicht mehr in der Liste stehen, aus der Datenbank entfernen</label>
@@ -385,6 +389,10 @@ document.addEventListener("change",async e=>{
  if(t.id==="p_file"){const f=t.files&&t.files[0];t.value="";if(f)startImport(f);return}
  if(t.id==="p_cman"){st.catMan=t.value;st.catLimit=150;H().rerender();return}
  if(t.id==="p_ccat"){st.catCat=t.value;st.catLimit=150;H().rerender();return}
+ if(t.dataset.dbVk){const c=st.catalog.find(x=>x.id===t.dataset.dbVk);if(!c)return;const v=t.value.trim()===""?null:num(t.value);if(t.value.trim()!==""&&v==null){H().toast("Bitte einen Betrag eingeben, z. B. 89 oder 89,50");return}
+  const{error}=await H().sb.from("device_catalog").update({vk:v}).eq("id",c.id);
+  if(error){H().toast(/vk/.test(error.message||"")?"Freier VK braucht noch sql/010 in Supabase":"Nicht gespeichert: "+error.message);return}
+  c.vk=v;H().toast(v==null?"VK entfernt":`VK ${eur(v)} gespeichert`);return}
  if(t.dataset.dbSel){t.checked?st.catSel.add(t.dataset.dbSel):st.catSel.delete(t.dataset.dbSel);H().rerender();return}
  if(t.dataset.dbAll!==undefined){filteredCat().slice(0,st.catLimit).forEach(c=>t.checked?st.catSel.add(c.id):st.catSel.delete(c.id));H().rerender();return}
  if(t.dataset.nStage){const id=t.dataset.nStage,l=[...curPlus(id)];l[Number(t.dataset.nI)]=t.value.trim();await savePlus(id,l.filter(Boolean));return}
