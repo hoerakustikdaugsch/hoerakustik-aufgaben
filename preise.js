@@ -43,7 +43,7 @@ async function load(){
  st.missing=false;st.bands=b.data;st.extras=e.data;st.devices=d.data;
  const g=(s.data||[]).find(x=>x.key==="gkv_share_per_side");if(g)st.gkv=Number(g.value);
  const pl=(s.data||[]).find(x=>x.key==="stage_plus");st.plus=pl&&pl.value&&typeof pl.value==="object"?pl.value:{};
- await loadCatalog(sb);
+ try{await loadCatalog(sb)}catch(e){st.catMissing=true;st.catalog=[]}
  st.loaded=true;st.loading=false;H().rerender();
  if(!st.chan){st.chan=sb.channel("hd-preise");["price_bands","extras","devices","settings","device_catalog"].forEach(t=>st.chan.on("postgres_changes",{event:"*",schema:"public",table:t},()=>{clearTimeout(st.rt);st.rt=setTimeout(load,300)}));st.chan.subscribe()}
 }
