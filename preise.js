@@ -134,7 +134,7 @@ function render(){
  if(!st.loaded)return `<div class="empty"><p>Preise werden geladen …</p></div>`;
  if(st.missing)return `<div class="bar"><h2>Preise</h2></div><div class="empty"><p><b>Die Preis-Tabellen sind noch nicht eingerichtet.</b><br>Bitte das Skript <code>sql/002_preise.sql</code> einmal im Supabase SQL-Editor ausführen, dann diese Seite neu laden.</p></div>`;
  const tab=(id,l)=>`<button data-p-sub="${id}" aria-pressed="${st.sub===id}">${l}</button>`;
- return `<div class="bar"><h2>Preise</h2><div class="tabs" role="group" aria-label="Bereich">${tab("geraete","Geräte")}${tab("stufen","Preiskategorien")}${tab("extras","Zusatzpositionen")}${tab("nutzen","Mehrwert je Stufe")}</div>
+ return `<div class="bar"><h2>Preise</h2><div class="tabs ptabs" role="group" aria-label="Bereich">${tab("geraete","Geräte")}${tab("stufen","Preiskategorien")}${tab("extras","Zusatzpositionen")}${tab("nutzen","Mehrwert je Stufe")}</div>
   ${st.sub==="nutzen"?"":`<button class="btn primary" data-p-new style="margin-left:auto">${svg("plus")}Gerät anlegen</button>`}</div>`+
   (st.sub==="nutzen"?nutzenTab():stageStrip()+(st.sub==="stufen"?bandsTab():st.sub==="extras"?extrasTab():devicesTab()));
 }

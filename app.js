@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.18.1 · Website-Chat & Rückrufwünsche";
+const VERSION="1.18.2 · Handy-Ansicht: Chat zurück, Preise-Reiter, ohne Plus";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -225,7 +225,6 @@ function render(){
  if(p==="chat"&&window.HD_CHAT)window.HD_CHAT.afterPaint();
  if(focusId){const i=$(focusId);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
  $("meLine").textContent="Angemeldet als "+(nameOf(me.id)||me.email);
- $("addBtn").hidden=p==="start";$("fab").hidden=p==="start";
 }
 function go(target){
  if(target==="erledigt"){page="aufgaben";tab="erledigt"}
@@ -349,7 +348,6 @@ function openTask(t){
 }
 document.addEventListener("change",e=>{if(e.target.id==="catSel"){cat=e.target.value;ls.set("cat",cat);render()}});
 document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value.trim().toLowerCase();render()}});
-$("addBtn").onclick=$("fab").onclick=()=>openForm();
 
 /* ---------- Team ---------- */
 function openTeam(){$("teamList").innerHTML=team.map(m=>`<li>${esc(m.name)}${m.id===me.id?" (ich)":""}</li>`).join("")||"<li>Noch niemand.</li>";$("t_name").value=nameOf(me.id);$("teamDlg").showModal()}

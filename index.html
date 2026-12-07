@@ -283,6 +283,7 @@ footer button{background:none;border:0;color:var(--forest);font-weight:600;font-
  .hero{position:relative}.hero .txt{padding-right:92px}
  .people{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pbtn{flex:none}
  .bar h2{font-size:24px}.tabs{width:100%}.tabs button{flex:1;padding:8px 6px;font-size:14px}
+ .tabs.ptabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:18px}.tabs.ptabs button{border-radius:14px}
  .task{padding:12px;gap:12px}.task .side{display:none}.task .mside{display:flex!important}
   form.sheet{grid-template-columns:minmax(0,1fr);padding:20px}
  main{padding-bottom:120px}
@@ -753,7 +754,7 @@ dialog.wide{width:min(860px,96vw)}
   </nav>
   <div class="topright">
    <span class="sync off" id="sync"><i></i><span id="syncTxt">verbinde …</span></span>
-   <button class="btn primary" id="addBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neue Aufgabe</button>
+
   </div>
  </div></header>
  <main class="wrap" id="main"></main>
@@ -767,7 +768,6 @@ dialog.wide{width:min(860px,96vw)}
  <nav class="mobnav" aria-label="Navigation">
   <button data-go="start"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Start</button>
   <button data-go="aufgaben"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Aufgaben</button>
-  <button class="plus" id="fab" aria-label="Neue Aufgabe"><svg class="i" viewBox="0 0 24 24" style="width:26px;height:26px"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-go="beratung"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Beratung</button>
   <button data-go="preise"><svg class="i" viewBox="0 0 24 24"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10h9M4 14h9"/></svg>Preise</button>
   <button data-go="kalender"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Kalender</button>

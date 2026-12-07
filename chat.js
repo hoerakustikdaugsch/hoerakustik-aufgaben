@@ -116,10 +116,10 @@ function convItem(c){
 }
 function thread(c){
  const msgs=st.msgs[c.id]||[];
- return `<div class="wchead"><div><b>${esc(c.visitor_name||"Website-Besucher")}</b><small>seit ${esc(when(c.created_at))}${c.page?" · Seite "+esc(c.page):""}</small></div>
+ return `<div class="wchead"><button type="button" class="wcback" data-wc-back aria-label="Zurück zur Übersicht"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="wcwho2"><b>${esc(c.visitor_name||"Website-Besucher")}</b><small>seit ${esc(when(c.created_at))}${c.page?" · Seite "+esc(c.page):""}</small></div>
    <div class="wcact">${c.status==="geschlossen"?`<button type="button" class="btn" data-wc-status="offen">Wieder öffnen</button>`:`<button type="button" class="btn" data-wc-status="geschlossen">Abschließen</button>`}</div></div>
   <div class="wclog" id="wcLog">${msgs.map(m=>`<div class="wcmsg ${m.sender}"><span class="wcwho">${esc(SENDER[m.sender]||m.sender)} · ${esc(when(m.created_at))}</span><p>${fmtBody(m.body)}</p></div>`).join("")}</div>
-  <form class="wcform" id="wcForm"><textarea id="wcReply" rows="3" placeholder="Persönlich antworten … (Enter = senden, Umschalt+Enter = neue Zeile)">${esc(st.draft[c.id]||"")}</textarea>
+  <form class="wcform" id="wcForm"><textarea id="wcReply" rows="3" placeholder="Persönlich antworten …" title="Enter = senden, Umschalt+Enter = neue Zeile">${esc(st.draft[c.id]||"")}</textarea>
    <button type="submit" class="btn primary" id="wcSend">Senden</button></form>
   <p class="wcnote">Deine Antwort erscheint sofort im Chat-Fenster des Besuchers. Besucher sehen nur ihre eigene Unterhaltung.</p>`;
 }
@@ -172,7 +172,8 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 .wcprev{font-size:14px;color:#3C5A50;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wctag{font-size:12px;font-weight:700;color:var(--hot);background:var(--hotbg);border-radius:99px;padding:2px 8px;flex:none}
 .wcthread{background:var(--card);border-radius:20px;padding:18px;min-height:360px;display:flex;flex-direction:column;gap:12px}
-.wchead{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.wchead small{display:block;color:var(--muted);font-size:13px}
+.wchead{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.wchead .wcwho2{flex:1;min-width:0}
+.wcback{display:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--deep);place-items:center;padding:0;flex:none;cursor:pointer}.wcback .i{width:20px;height:20px}.wchead small{display:block;color:var(--muted);font-size:13px}
 .wclog{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow-y:auto;padding:4px 2px}
 .wcmsg{max-width:80%}.wcmsg p{margin:0;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
 .wcmsg.besucher{align-self:flex-start}.wcmsg.besucher p{background:var(--soft);border-radius:4px 14px 14px 14px}
@@ -185,7 +186,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 .wccb{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:14px 18px}
 .wccb.done{opacity:.6}.wccb b{display:block}.wccb a{font-weight:600;color:var(--forest)}.wccb small{display:block;color:var(--muted);font-size:13px}.wccb p{margin:6px 0 0;color:#3C5A50}
 .wccbact{display:flex;gap:8px;flex-wrap:wrap}
-@media(max-width:760px){.wcgrid{grid-template-columns:1fr}.wcgrid.has-sel .wclist{display:none}.wcgrid:not(.has-sel) .wcthread{display:none}.wcmsg{max-width:92%}}
+@media(max-width:760px){.wcback{display:grid}.wchead{flex-wrap:nowrap;gap:10px}.wchead .wcwho2 b{font-size:16px}.wchead small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wcact .btn{padding:8px 12px;font-size:14px}.wcthread{padding:14px}.wcform{flex-direction:column;align-items:stretch}.wcform .btn{width:100%;justify-content:center}.wcgrid{grid-template-columns:1fr}.wcgrid.has-sel .wclist{display:none}.wcgrid:not(.has-sel) .wcthread{display:none}.wcmsg{max-width:92%}}
 </style>`);
 
 window.HD_CHAT={render,load,afterPaint,state:st,openCount:()=>st.convs.filter(unread).length+openCallbacks().length};
