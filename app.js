@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.20.0 · VK je Gerät händisch anpassbar";
+const VERSION="1.20.1 · Suchfelder behalten den Fokus";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -218,12 +218,15 @@ function render(){
  const p=page==="erledigt"?"aufgaben":page;
  if(person!=="alle"&&team.length&&!team.some(m=>m.id===person))person="alle";
  document.querySelectorAll("[data-go]").forEach(b=>{if(b.closest(".mainnav,.mobnav")){const g=b.dataset.go;b.setAttribute("aria-current",(g===p&&!(g==="aufgaben"&&tab==="erledigt"))||(g==="erledigt"&&p==="aufgaben"&&tab==="erledigt")?"page":"false")}});
- const focusId=document.activeElement&&["q","wcReply"].includes(document.activeElement.id)?document.activeElement.id:null;
+ // Fokus und Cursor eines Text-/Suchfelds über das Neuzeichnen retten (sonst springt man nach jedem Buchstaben raus)
+ const ae=document.activeElement,keep=ae&&ae.id&&$("main").contains(ae)&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&/^(text|search|tel|email|number|)$/.test(ae.type)))?{id:ae.id,s:ae.selectionStart,e:ae.selectionEnd}:null;
+ const focusId=!keep&&ae&&["q","wcReply"].includes(ae.id)?ae.id:null;
  const ln=window.HD_LABOR?window.HD_LABOR.openCount():0;document.querySelectorAll(".labcnt").forEach(x=>{x.textContent=ln||"";x.hidden=!ln});
  const cn=window.HD_CHAT?window.HD_CHAT.openCount():0;document.querySelectorAll(".chatcnt").forEach(x=>{x.textContent=cn||"";x.hidden=!cn});
  $("main").innerHTML=p==="aufgaben"?tasksPage():p==="labor"?laborPage():p==="kalender"?(window.HD_KALENDER?window.HD_KALENDER.render():emptyBox("Kalender wird geladen …")):p==="preise"&&window.HD_PREISE?window.HD_PREISE.render():p==="beratung"&&window.HD_BERATUNG?window.HD_BERATUNG.render():p==="chat"?(window.HD_CHAT?window.HD_CHAT.render():emptyBox("Website-Chat wird geladen …")):startPage();
  if(p==="chat"&&window.HD_CHAT)window.HD_CHAT.afterPaint();
- if(focusId){const i=$(focusId);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+ if(keep){const i=$(keep.id);if(i){i.focus();try{i.setSelectionRange(keep.s??i.value.length,keep.e??i.value.length)}catch(e){}}}
+ else if(focusId){const i=$(focusId);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
  $("meLine").textContent="Angemeldet als "+(nameOf(me.id)||me.email);
 }
 function go(target){
