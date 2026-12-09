@@ -34,6 +34,7 @@ async function loadNow(sb){
  m.data.forEach(x=>{(st.msgs[x.conversation_id]=st.msgs[x.conversation_id]||[]).push(x)});
  st.convs=st.convs.filter(x=>(st.msgs[x.id]||[]).length);
  badge();if(H().page()==="chat")H().rerender();
+ catchUp();
  subscribe();
 }
 function subscribe(){
@@ -43,33 +44,81 @@ function subscribe(){
    const x=p.new;if(!x)return;
    const list=st.msgs[x.conversation_id]=st.msgs[x.conversation_id]||[];
    if(!list.some(y=>y.id===x.id))list.push(x);
-   if(!st.convs.some(c=>c.id===x.conversation_id)){reloadSoon();return}
+   if(!st.convs.some(c=>c.id===x.conversation_id)){if(x.sender==="besucher")notify("Neue Anfrage im Website-Chat",x.body,x);reloadSoon();return}
    const c=st.convs.find(c=>c.id===x.conversation_id);c.last_message_at=x.created_at;
    st.convs.sort((a,b)=>b.last_message_at.localeCompare(a.last_message_at));
-   if(x.sender==="besucher")notify("Neue Nachricht im Website-Chat",x.body);
+   if(x.sender==="besucher")notify("Neue Nachricht im Website-Chat",x.body,x);
    if(st.sel===x.conversation_id&&H().page()==="chat")markSeen(x.conversation_id);
    badge();if(H().page()==="chat")paint();
   })
   .on("postgres_changes",{event:"*",schema:"public",table:"web_chat_conversations"},()=>reloadSoon())
   .on("postgres_changes",{event:"*",schema:"public",table:"web_chat_callbacks"},p=>{
-   if(p.eventType==="INSERT"&&p.new)notify("Neuer Rückrufwunsch",(p.new.name||"")+" · "+(p.new.phone||""));
+   if(p.eventType==="INSERT"&&p.new)notify("Neuer Rückrufwunsch",(p.new.name||"")+" · "+(p.new.phone||""),{callback:p.new.id});
    reloadSoon()});
  st.chan.subscribe();
 }
 let rt;const reloadSoon=()=>{clearTimeout(rt);rt=setTimeout(load,300)};
 
-/* Hinweis bei neuen Nachrichten: Toast + Ton (wenn die App offen ist) */
+/* Hinweis bei neuen Nachrichten: Desktop-Benachrichtigung (bleibt offen, bis man sie schließt),
+   Zahl am App-Symbol in der Taskleiste, Toast + Ton in der App */
 let lastBeep=0;
-function notify(title,text){
+const NKEY="hd-wc-notified";
+const notifiedMax=()=>Number(localStorage.getItem(NKEY)||0);
+const setNotified=id=>{try{if(id>notifiedMax())localStorage.setItem(NKEY,String(id))}catch{}};
+const canNotify=()=>"Notification" in window&&Notification.permission==="granted";
+async function desktopNote(title,body,opt){
+ if(!canNotify())return;
+ const o={body:String(body||"").slice(0,180),tag:opt.tag||"webchat",renotify:true,requireInteraction:true,icon:"icons/icon-192.png",badge:"icons/favicon-32.png",data:{page:opt.page||"chat",conv:opt.conv||null,view:opt.view||"chats"}};
+ try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+  if(reg&&reg.showNotification){await reg.showNotification(title,o);return}}catch(e){}
+ try{const n=new Notification(title,o);n.onclick=()=>{window.focus();openFromNote(o.data);n.close()}}catch(e){}
+}
+function notify(title,text,x){
+ const away=document.hidden||!document.hasFocus()||H().page()!=="chat";
+ if(x&&x.id){if(x.id<=notifiedMax())return;setNotified(x.id)}
+ if(away)desktopNote(title,text,x&&x.callback?{tag:"webchat-cb",view:"cb"}:{tag:"webchat-"+(x&&x.conversation_id||"neu"),conv:x&&x.conversation_id});
  if(H().page()!=="chat")H().toast(title+": "+String(text||"").slice(0,60));
  if(Date.now()-lastBeep<4000)return;lastBeep=Date.now();
  try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();
   o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.15,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.35);
   o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.4)}catch{}
 }
+// Beim Start: Nachrichten, die ankamen, während die App zu war → eine Sammel-Benachrichtigung
+let firstLoadDone=false;
+function catchUp(){
+ if(firstLoadDone)return;firstLoadDone=true;
+ const max=notifiedMax(),fresh=[];
+ st.convs.filter(unread).forEach(c=>{const m=lastMsg(c);if(m&&m.id>max)fresh.push(m)});
+ if(!max){const all=Object.values(st.msgs).flat().map(m=>m.id);if(all.length)setNotified(Math.max(...all));return} // erster Start: nichts Altes melden
+ if(!fresh.length)return;
+ fresh.forEach(m=>setNotified(m.id));
+ desktopNote(fresh.length===1?"Neue Nachricht im Website-Chat":`${fresh.length} neue Nachrichten im Website-Chat`,fresh.length===1?fresh[0].body:"Während das Portal geschlossen war, kamen neue Nachrichten an.",fresh.length===1?{tag:"webchat-"+fresh[0].conversation_id,conv:fresh[0].conversation_id}:{tag:"webchat-sammel"});
+}
+function openFromNote(d){
+ d=d||{};if(d.view)st.view=d.view;if(d.conv&&st.convs.some(c=>c.id===d.conv)){st.sel=d.conv;markSeen(d.conv)}
+ H().go(d.page||"chat");
+}
+// Klick auf die Benachrichtigung: der Service Worker holt das Portal nach vorn und meldet sich hier
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.type==="hd-open")openFromNote(e.data)});
 function badge(){
  const n=st.convs.filter(unread).length+openCallbacks().length;
  document.querySelectorAll(".chatcnt").forEach(x=>{x.textContent=n||"";x.hidden=!n});
+ try{if(navigator.setAppBadge){n?navigator.setAppBadge(n):navigator.clearAppBadge()}}catch{}
+ document.title=(n?`(${n}) `:"")+"Hörakustik Daugsch · Portal";
+}
+async function askPermission(){
+ if(!("Notification" in window)){H().toast("Dieser Browser kann keine Benachrichtigungen anzeigen");return}
+ const r=await Notification.requestPermission();
+ if(r==="granted"){desktopNote("Benachrichtigungen sind aktiv","So sieht ein Hinweis aus, wenn jemand über die Website schreibt. Er bleibt offen, bis du ihn schließt.",{tag:"webchat-test"});H().toast("Benachrichtigungen aktiviert")}
+ else H().toast("Benachrichtigungen wurden nicht erlaubt");
+ H().rerender();
+}
+function permBar(){
+ if(!("Notification" in window))return "";
+ const p=Notification.permission;
+ if(p==="granted")return `<div class="wcperm ok"><span>Desktop-Benachrichtigungen sind aktiv – neue Website-Nachrichten erscheinen auch, wenn das Portal im Hintergrund ist.</span><button type="button" class="linkbtn" data-wc-testnote>Test senden</button></div>`;
+ if(p==="denied")return `<div class="wcperm"><span><b>Benachrichtigungen sind blockiert.</b> Zum Aktivieren in der Adresszeile auf das Schloss-Symbol klicken → Benachrichtigungen „Zulassen“, dann neu laden.</span></div>`;
+ return `<div class="wcperm"><span><b>Nichts mehr verpassen:</b> Bei neuen Website-Nachrichten einen Hinweis am Bildschirmrand zeigen, auch wenn das Portal im Hintergrund ist.</span><button type="button" class="btn primary" data-wc-perm>Benachrichtigungen aktivieren</button></div>`;
 }
 function markSeen(id){const m=lastMsg({id});if(m){st.seen[id]=m.id;saveSeen();badge()}}
 
@@ -138,6 +187,7 @@ function render(){
  const nOpen=openCallbacks().length,nWait=st.convs.filter(waiting).length;
  return `<div class="bar"><h2>Website-Chat</h2>
    <div class="tabs" role="group" aria-label="Ansicht"><button data-wc-view="chats" aria-pressed="${st.view==="chats"}">Unterhaltungen${nWait?` <span class="cnt">${nWait}</span>`:""}</button><button data-wc-view="cb" aria-pressed="${st.view==="cb"}">Rückrufe${nOpen?` <span class="cnt">${nOpen}</span>`:""}</button></div></div>
+  ${permBar()}
   ${st.view==="cb"?`<div class="wccbs">${callbacksHtml()}</div>`:
    `<div class="wcgrid${sel?" has-sel":""}"><div class="wclist">${st.convs.length?st.convs.map(convItem).join(""):`<div class="hint">Noch keine Nachrichten über die Website.</div>`}</div>
     <div class="wcthread">${sel?thread(sel):`<div class="hint">Wähle links eine Unterhaltung aus.</div>`}</div></div>`}`;
@@ -151,6 +201,8 @@ document.addEventListener("click",e=>{
  const o=el.closest("[data-wc-open]");if(o){st.sel=o.dataset.wcOpen;markSeen(st.sel);paint();setTimeout(()=>document.getElementById("wcReply")?.focus(),30);return}
  const v=el.closest("[data-wc-view]");if(v){st.view=v.dataset.wcView;paint();return}
  const s=el.closest("[data-wc-status]");if(s&&st.sel){setStatus(st.sel,s.dataset.wcStatus);return}
+ if(el.closest("[data-wc-perm]")){askPermission();return}
+ if(el.closest("[data-wc-testnote]")){desktopNote("Test: Neue Nachricht im Website-Chat","Guten Tag, ich hätte eine Frage zu Hörgeräten …",{tag:"webchat-test"});return}
  const cb=el.closest("[data-wc-cb]");if(cb){toggleCallback(cb.dataset.wcCb);return}
  const tk=el.closest("[data-wc-task]");if(tk){callbackToTask(tk.dataset.wcTask);return}
  if(el.closest("[data-wc-showdone]")){st.showDone=!st.showDone;paint();return}
@@ -166,6 +218,8 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 .wclist{display:flex;flex-direction:column;gap:8px}
 .wcitem{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;color:var(--ink);width:100%}
 .wcitem.on{border-color:var(--forest);box-shadow:0 0 0 2px var(--pale)}
+.wcperm{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#FFF7EC;border-radius:16px;padding:12px 16px;margin-bottom:14px;font-size:15px}
+.wcperm.ok{background:#fff;font-size:14px}.wcperm .btn{flex:none}
 .wcitem.unread b{color:var(--deep)}.wcitem.unread{background:#fff}
 .wcdot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none;background:var(--pale)}.wcdot.wait{background:var(--hot)}.wcdot.ok{background:var(--forest)}
 .wcmeta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.wcmeta small{color:var(--muted);font-size:13px}
@@ -189,7 +243,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 @media(max-width:760px){.wcback{display:grid}.wchead{flex-wrap:nowrap;gap:10px}.wchead .wcwho2 b{font-size:16px}.wchead small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wcact .btn{padding:8px 12px;font-size:14px}.wcthread{padding:14px}.wcform{flex-direction:column;align-items:stretch}.wcform .btn{width:100%;justify-content:center}.wcgrid{grid-template-columns:1fr}.wcgrid.has-sel .wclist{display:none}.wcgrid:not(.has-sel) .wcthread{display:none}.wcmsg{max-width:92%}}
 </style>`);
 
-window.HD_CHAT={render,load,afterPaint,state:st,openCount:()=>st.convs.filter(unread).length+openCallbacks().length};
+window.HD_CHAT={askPermission,permBar,render,load,afterPaint,state:st,openCount:()=>st.convs.filter(unread).length+openCallbacks().length};
 /* Falls die Anmeldung schon vor dem Laden dieses Moduls fertig war */
 if(H()&&H().me)load();
 

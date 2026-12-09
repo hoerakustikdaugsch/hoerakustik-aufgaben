@@ -1,6 +1,6 @@
 // Service Worker: macht die App installierbar und startet sie auch bei schwachem Netz.
 // Aufgaben-Daten werden NICHT hier zwischengespeichert – die kommen immer live aus Supabase.
-const CACHE = "hd-portal-v24";
+const CACHE = "hd-portal-v25";
 const SHELL = ["./", "./index.html", "./app.js", "./preise.js", "./labor.js", "./beratung.js", "./kalender.js", "./chat.js", "./config.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/emblem.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./img/logo.png", "./img/logo-weiss.png"];
 const CDN = ["https://cdn.jsdelivr.net/", "https://unpkg.com/", "https://cdnjs.cloudflare.com/"];
@@ -26,4 +26,15 @@ self.addEventListener("fetch", e => {
       return res;
     }).catch(() => caches.match(req).then(r => r || (req.mode === "navigate" ? caches.match("./index.html") : undefined)))
   );
+});
+
+// Klick auf eine Benachrichtigung (z. B. neue Website-Nachricht): Portal nach vorn holen und den Chat öffnen
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const d = e.notification.data || {};
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    const c = list.find(w => w.url.startsWith(self.registration.scope)) || list[0];
+    if (c) { c.postMessage({ type: "hd-open", ...d }); return c.focus(); }
+    return self.clients.openWindow("./#" + (d.page || "chat"));
+  }));
 });

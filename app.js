@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.21.0 · Freier VK für Zubehör in der Datenbank";
+const VERSION="1.22.0 · Benachrichtigungen für den Website-Chat";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -34,7 +34,7 @@ const relDate=s=>{const T=iso(new Date());if(!s)return"";if(s===T)return"Heute";
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10));
 const show=v=>["setupView","loginView","pwView","nameView","appView"].forEach(x=>$(x).classList.toggle("hidden",x!==v));
 
-let sb=null,me=null,tasks=[],team=[],page=ls.get("page","start"),tab="tag",person=ls.get("person","alle"),cat=ls.get("cat",""),q="",editing=null,loaded=false,live=false,channel=null,timer=null;
+let sb=null,me=null,tasks=[],team=[],page=location.hash==="#chat"?"chat":ls.get("page","start"),tab="tag",person=ls.get("person","alle"),cat=ls.get("cat",""),q="",editing=null,loaded=false,live=false,channel=null,timer=null;
 $("ver").textContent=VERSION;
 window.HD={get tasks(){return tasks},akAttach:(i,d,f)=>akAttach(i,d,f),cats:CATS,iso:d=>iso(d),uid:()=>uid(),newTask:p=>openForm(null,p),saveTask:(t,b)=>save(t,b),esc:s=>esc(s),svg:(n,x)=>svg(n,x),toast:(m,u)=>toast(m,u),rerender:()=>render(),page:()=>page,get sb(){return sb},get me(){return me},team:()=>team,go:t=>go(t),ask:(title,text,ok="Löschen",info=false)=>new Promise(res=>{const d=$("askDlg");$("askTitle").textContent=title;$("askText").textContent=text||"";$("askYes").textContent=ok;$("askNo").style.display=info?"none":"";$("askYes").className="btn "+(info||!/lösch|entfern/i.test(ok)?"primary":"danger");d.returnValue="";d.onclose=()=>res(d.returnValue==="yes");d.showModal();setTimeout(()=>$("askNo").focus(),30)}),
  setTab:t=>{if(t==="labor"){go("labor");return}tab=t;render()},laborActive:()=>page==="labor"};
@@ -173,7 +173,8 @@ function startPage(){
  const col=(id,ic,cls,title,count,body,link,linkTxt)=>`<section class="ckcol${ckTab===id?" show":""}" aria-label="${title}">
    <header><span class="ckic ${cls}">${svg(ic)}</span><h2>${title}</h2><span class="ckcount">${count}</span>${id==="termine"&&window.HD_KALENDER&&window.HD_KALENDER.openNew?`<button type="button" class="ckadd" data-knew aria-label="Termin erstellen" title="Termin erstellen">${svg("plus")}</button>`:""}</header>${body}
    <button type="button" class="cklink" data-go="${link}">${linkTxt} ${svg("arrow")}</button></section>`;
- return `<div class="ckhead"><div><span class="date">${now.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})}</span><h1>${esc(greeting())}${who?", "+esc(who):""}</h1></div>
+ const noteAsk=window.HD_CHAT&&window.HD_CHAT.state.loaded&&!window.HD_CHAT.state.missing&&"Notification" in window&&Notification.permission==="default"&&!ls.get("noteAskHidden",false);
+ return `${noteAsk?`<div class="wcperm ckperm"><span><b>Website-Chat nicht verpassen:</b> Neue Nachrichten als Hinweis am Bildschirmrand anzeigen – auch wenn das Portal im Hintergrund ist.</span><span class="ckpermbtn"><button type="button" class="btn primary" data-ck-perm>Aktivieren</button><button type="button" class="linkbtn" data-ck-permno>Später</button></span></div>`:""}<div class="ckhead"><div><span class="date">${now.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})}</span><h1>${esc(greeting())}${who?", "+esc(who):""}</h1></div>
   <div class="ckquick"><button type="button" class="btn primary" data-ck-task>${svg("plus")}Aufgabe</button><button type="button" class="btn light" data-ck-bnew>${svg("chat")}Beratung starten</button><button type="button" class="btn light" data-ck-labnew>${svg("flask")}Laborauftrag</button></div></div>
  <div class="cktabs" role="group" aria-label="Bereich">${[["termine","Termine",kk.n],["aufgaben","Aufgaben",s.od.length+s.td.length],["labor","Labor",lopen]].map(([id,t,n])=>`<button type="button" data-ck-tab="${id}" aria-pressed="${ckTab===id}">${t}${n?` <small>${n}</small>`:""}</button>`).join("")}</div>
  <div class="cockpit">
@@ -321,6 +322,8 @@ document.addEventListener("click",e=>{
  const el=e.target;if(!me||el.closest("[data-stop]")||el.closest("dialog"))return;
  const g=el.closest("[data-go]");if(g){e.preventDefault();go(g.dataset.go);return}
  const tb=el.closest("[data-tab]");if(tb){tab=tb.dataset.tab;render();return}
+ if(el.closest("[data-ck-perm]")){window.HD_CHAT&&window.HD_CHAT.askPermission();return}
+ if(el.closest("[data-ck-permno]")){ls.set("noteAskHidden",true);render();return}
  const ckt=el.closest("[data-ck-tab]");if(ckt){ckTab=ckt.dataset.ckTab;ls.set("ckTab",ckTab);render();return}
  if(el.closest("[data-ck-task]")){openForm(null,person!=="alle"?{assignee:person}:{});return}
  if(el.closest("[data-ck-bnew]")){window.HD_BERATUNG&&window.HD_BERATUNG.startWith("");return}
