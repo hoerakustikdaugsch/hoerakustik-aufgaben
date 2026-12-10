@@ -68,7 +68,7 @@ const setNotified=id=>{try{if(id>notifiedMax())localStorage.setItem(NKEY,String(
 const canNotify=()=>"Notification" in window&&Notification.permission==="granted";
 async function desktopNote(title,body,opt){
  if(!canNotify())return;
- const o={body:String(body||"").slice(0,180),tag:opt.tag||"webchat",renotify:true,requireInteraction:true,icon:"icons/icon-192.png",badge:"icons/favicon-32.png",data:{page:opt.page||"chat",conv:opt.conv||null,view:opt.view||"chats"}};
+ const o={body:String(body||"").slice(0,180),tag:opt.tag||"webchat",renotify:true,requireInteraction:true,icon:"icons/app-192.png",badge:"icons/app-favicon-32.png",data:{page:opt.page||"chat",conv:opt.conv||null,view:opt.view||"chats"}};
  try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
   if(reg&&reg.showNotification){await reg.showNotification(title,o);return}}catch(e){}
  try{const n=new Notification(title,o);n.onclick=()=>{window.focus();openFromNote(o.data);n.close()}}catch(e){}
