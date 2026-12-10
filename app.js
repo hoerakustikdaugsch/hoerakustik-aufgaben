@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.22.1 · App-Symbol ohne weißen Rand";
+const VERSION="1.22.2 · Aufgabe anlegen auch unter Aufgaben";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -199,7 +199,7 @@ function tasksPage(){
    sec("Später",nw.filter(t=>t.due>SUN&&t.due>TM))+sec("Ohne Datum",nw.filter(t=>!t.due))+sec("Wartet auf Rückmeldung",rest.filter(t=>t.status==="wartet"));
  }else if(tab==="alle")h=sec("Alle offenen Aufgaben",mine.slice());
  else{const d=doneAll.slice(0,150);h=d.length?`<section class="list"><h3>Verlauf – zuletzt erledigt <small>${d.length}</small></h3>${d.map(card).join("")}</section>`:""}
- if(!h)h=emptyBox(!loaded&&!tasks.length?"Aufgaben werden geladen …":tab==="erledigt"?"Noch nichts erledigt.":q||cat||person!=="alle"?"Keine Aufgaben für diesen Filter.":"Keine offenen Aufgaben. Mit „+“ legst du die erste an.");
+ if(!h)h=emptyBox(!loaded&&!tasks.length?"Aufgaben werden geladen …":tab==="erledigt"?"Noch nichts erledigt.":q||cat||person!=="alle"?"Keine Aufgaben für diesen Filter.":"Keine offenen Aufgaben. Mit „Aufgabe“ legst du die erste an.");
  const offline=!navigator.onLine?(()=>{const c=ls.get("cache",null);return `<div class="hint">Keine Internetverbindung – Stand von ${c?new Date(c.at).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}):"vorhin"} Uhr.</div>`})():"";
  const today=doneAll.filter(t=>isToday(t.doneAt));
  const st=stats(),left=st.od.length+st.td.length;
@@ -208,7 +208,8 @@ function tasksPage(){
   ${doneAll.length>today.length?`<button class="linkbtn" data-tab="erledigt">Ganzer Verlauf (${doneAll.length}) ${svg("arrow")}</button>`:""}</aside>`;
  return `<div class="bar"><h2>Aufgaben</h2>
    <div class="tabs" role="group" aria-label="Ansicht"><button data-tab="tag" aria-pressed="${tab==="tag"}">Tagesübersicht</button><button data-tab="alle" aria-pressed="${tab==="alle"}">Alle offenen</button><button data-tab="erledigt" aria-pressed="${tab==="erledigt"}">Verlauf</button></div>
-   <label class="search">${svg("search")}<input id="q" type="search" placeholder="Kunde, Gerät, Notiz suchen …" aria-label="Suchen" value="${esc(q)}"></label></div>`+
+   <label class="search">${svg("search")}<input id="q" type="search" placeholder="Kunde, Gerät, Notiz suchen …" aria-label="Suchen" value="${esc(q)}"></label>
+   <button type="button" class="btn primary taskadd" data-ck-task>${svg("plus")}Aufgabe</button></div>`+
   peopleRow()+
   `<div class="chips"><button class="chip" data-cat="" aria-pressed="${!cat}">Alle Kategorien</button>${CATS.map(([g])=>`<button class="chip" data-cat="${esc(g)}" aria-pressed="${cat===g}">${esc(g)}</button>`).join("")}<select id="catSel" aria-label="Einzelne Kategorie"><option value="">Genauer …</option>${CATS.map(([g,cs])=>`<optgroup label="${esc(g)}">${cs.map(c=>`<option ${cat===c?"selected":""}>${esc(c)}</option>`).join("")}</optgroup>`).join("")}</select></div>`+
   offline+(tab==="erledigt"?`<div>${h}</div>`:`<div class="board"><div class="opencol">${h}</div>${doneCol}</div>`);

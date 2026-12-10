@@ -1,6 +1,6 @@
 // Service Worker: macht die App installierbar und startet sie auch bei schwachem Netz.
 // Aufgaben-Daten werden NICHT hier zwischengespeichert – die kommen immer live aus Supabase.
-const CACHE = "hd-portal-v26";
+const CACHE = "hd-portal-v27";
 const SHELL = ["./", "./index.html", "./app.js", "./preise.js", "./labor.js", "./beratung.js", "./kalender.js", "./chat.js", "./config.js", "./manifest.webmanifest",
   "./icons/app-192.png", "./icons/app-512.png", "./icons/app-maskable-512.png", "./icons/emblem.png", "./icons/app-apple-touch.png", "./icons/app-favicon-32.png", "./img/logo.png", "./img/logo-weiss.png"];
 const CDN = ["https://cdn.jsdelivr.net/", "https://unpkg.com/", "https://cdnjs.cloudflare.com/"];
