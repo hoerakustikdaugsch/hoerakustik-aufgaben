@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.22.2 · Aufgabe anlegen auch unter Aufgaben";
+const VERSION="1.23.0 · Volltextsuche";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -36,7 +36,50 @@ const show=v=>["setupView","loginView","pwView","nameView","appView"].forEach(x=
 
 let sb=null,me=null,tasks=[],team=[],page=location.hash==="#chat"?"chat":ls.get("page","start"),tab="tag",person=ls.get("person","alle"),cat=ls.get("cat",""),q="",editing=null,loaded=false,live=false,channel=null,timer=null;
 $("ver").textContent=VERSION;
-window.HD={get tasks(){return tasks},akAttach:(i,d,f)=>akAttach(i,d,f),cats:CATS,iso:d=>iso(d),uid:()=>uid(),newTask:p=>openForm(null,p),saveTask:(t,b)=>save(t,b),esc:s=>esc(s),svg:(n,x)=>svg(n,x),toast:(m,u)=>toast(m,u),rerender:()=>render(),page:()=>page,get sb(){return sb},get me(){return me},team:()=>team,go:t=>go(t),ask:(title,text,ok="Löschen",info=false)=>new Promise(res=>{const d=$("askDlg");$("askTitle").textContent=title;$("askText").textContent=text||"";$("askYes").textContent=ok;$("askNo").style.display=info?"none":"";$("askYes").className="btn "+(info||!/lösch|entfern/i.test(ok)?"primary":"danger");d.returnValue="";d.onclose=()=>res(d.returnValue==="yes");d.showModal();setTimeout(()=>$("askNo").focus(),30)}),
+/* ---------- Volltextsuche: Reihenfolge egal, Leerzeichen/Sonderzeichen egal, kleine Tippfehler erlaubt ---------- */
+const sNorm=t=>String(t??"").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
+ .normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/([a-z])(?=\d)|(\d)(?=[a-z])/g,"$1$2 ").replace(/[^a-z0-9]+/g," ").trim();
+function sDist(a,b,max){ // Tippfehler-Abstand (vertauschte Buchstaben zählen als einer)
+ if(Math.abs(a.length-b.length)>max)return max+1;
+ let p2=null,p=Array.from({length:b.length+1},(_,j)=>j);
+ for(let i=1;i<=a.length;i++){const c=[i];let lo=i;
+  for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+   if(p2&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,p2[j-2]+1);c[j]=v;if(v<lo)lo=v}
+  if(lo>max)return max+1;p2=p;p=c}
+ return p[b.length];
+}
+const sCache=new Map();
+function sPrep(hay){let r=sCache.get(hay);if(r)return r;const n=sNorm(hay);r={n,c:n.replace(/ /g,""),w:n.split(" ").filter(Boolean)};if(sCache.size>5000)sCache.clear();sCache.set(hay,r);return r}
+// Fachbegriffe deutsch ↔ Herstellerschreibweise
+const SYN=[["ladegeraet","charger","ladestation","ladeschale"],["hoerer","receiver","exhoerer"],["fernbedienung","remote"],["ido","ite","itc","cic","iic","im ohr"],["hdo","bte","hinter dem ohr"],["ric","rite","rie","exhoerer"],["akku","li","charge","rechargeable"],["mikrofon","mic","microphone"],["fernseher","tv"],["otoplastik","schale","dome"]];
+function tokOk(H,t){
+ if((" "+H.n).includes(" "+t))return 6;
+ if(t.length>1&&(H.n.includes(t)||H.c.includes(t)))return 3;
+ const max=t.length>=7?2:t.length>=4?1:0;
+ if(max&&H.w.some(w=>sDist(t,w.slice(0,t.length),max)<=max||sDist(t,w,max)<=max))return 1;
+ return 0;
+}
+function scoreIn(H,qn,raw){
+ let score=0;const qc=qn.replace(/ /g,"");if(qc.length>1&&H.c.includes(qc))score+=20;
+ raw.forEach(w=>{if(w.length>1&&H.c.includes(w))score+=8}); // „l90“, „7ix“ zusammenhängend gefunden
+ for(const t of qn.split(" ")){
+  let v=tokOk(H,t);
+  if(!v){const g=SYN.find(g=>g.some(x=>x===t||(t.length>=4&&x.startsWith(t))));if(g)v=Math.max(0,...g.map(x=>{const r=x.split(" ").map(y=>tokOk(H,y));return Math.min(...r)>1?Math.min(...r)-1:0}))}
+  if(!v){if(t.length===1&&score)continue;return 0}  // einzelne Buchstaben/Ziffern dürfen fehlen, wenn der Rest zusammenhängend passt
+  score+=v;
+ }
+ return score;
+}
+// 0 = kein Treffer, sonst Relevanz (höher = besser). hay = Hauptfelder (Name …), extra = Nebenfelder (Hinweis …) mit weniger Gewicht
+function searchScore(hay,query,extra){
+ const qn=sNorm(query).replace(/\bim ohr\b/g,"ido").replace(/\bhinter dem ohr\b/g,"hdo").replace(/\bex hoerer\b/g,"exhoerer");if(!qn)return 1;
+ const raw=String(query).toLowerCase().split(/[\s,;/]+/).map(w=>sNorm(w).replace(/ /g,"")).filter(Boolean);
+ const join=h=>Array.isArray(h)?h.filter(x=>x!=null&&x!=="").join(" "):h;
+ const a=scoreIn(sPrep(join(hay)),qn,raw);if(a)return a+5;
+ if(extra){const b=scoreIn(sPrep(join(hay)+" "+join(extra)),qn,raw);if(b)return Math.max(1,Math.round(b/4))}
+ return 0;
+}
+window.HD={searchScore:(h,q,x)=>searchScore(h,q,x),searchNorm:t=>sNorm(t),get tasks(){return tasks},akAttach:(i,d,f)=>akAttach(i,d,f),cats:CATS,iso:d=>iso(d),uid:()=>uid(),newTask:p=>openForm(null,p),saveTask:(t,b)=>save(t,b),esc:s=>esc(s),svg:(n,x)=>svg(n,x),toast:(m,u)=>toast(m,u),rerender:()=>render(),page:()=>page,get sb(){return sb},get me(){return me},team:()=>team,go:t=>go(t),ask:(title,text,ok="Löschen",info=false)=>new Promise(res=>{const d=$("askDlg");$("askTitle").textContent=title;$("askText").textContent=text||"";$("askYes").textContent=ok;$("askNo").style.display=info?"none":"";$("askYes").className="btn "+(info||!/lösch|entfern/i.test(ok)?"primary":"danger");d.returnValue="";d.onclose=()=>res(d.returnValue==="yes");d.showModal();setTimeout(()=>$("askNo").focus(),30)}),
  setTab:t=>{if(t==="labor"){go("labor");return}tab=t;render()},laborActive:()=>page==="labor"};
 
 /* ---------- Datenbank <-> App ---------- */
@@ -89,7 +132,7 @@ window.addEventListener("offline",()=>{setSync(false,"offline");render()});
 function match(t,withQ=true){
  if(person!=="alle"&&(t.assignee||"")!==person)return false;
  if(cat&&t.category!==cat&&GROUP_OF[t.category]!==cat)return false;
- if(withQ&&q){const h=[t.title,t.customer,t.phone,t.manufacturer,t.model,t.notes,t.category].join(" ").toLowerCase();if(!h.includes(q))return false}
+ if(withQ&&q){if(!searchScore([t.title,t.customer,t.akuwinId?"kd "+t.akuwinId:"",t.phone,t.manufacturer,t.model,t.category],q,[t.notes]))return false}
  return true;
 }
 const sortT=(a,b)=>(PRIO[a.priority]??1)-(PRIO[b.priority]??1)||(a.due||"9").localeCompare(b.due||"9")||(a.createdAt||0)-(b.createdAt||0);

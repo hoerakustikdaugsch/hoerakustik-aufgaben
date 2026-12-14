@@ -102,8 +102,8 @@ function calcBox(){
  </aside>`;
 }
 function devicesTab(){
- const ql=st.q.toLowerCase();
- const list=st.devices.filter(d=>(!st.stage||bandFor(Number(d.ek))?.stage===st.stage)&&(!ql||[d.manufacturer,d.model,d.form,d.features].join(" ").toLowerCase().includes(ql)));
+ const sc=d=>H().searchScore([d.manufacturer,d.model,d.form,d.power],st.q,[d.features]);
+ const list=st.devices.filter(d=>(!st.stage||bandFor(Number(d.ek))?.stage===st.stage)&&(!st.q.trim()||sc(d)));
  const groups=STAGES.map(s=>[s,list.filter(d=>bandFor(Number(d.ek))?.stage===s.id).sort((a,b)=>Number(a.ek)-Number(b.ek))]).filter(([,l])=>l.length);
  const none=list.filter(d=>!bandFor(Number(d.ek)));
  const body=groups.length||none.length?groups.map(([s,l])=>`<section class="list"><h3>${s.name} <small>${l.length}</small></h3>${l.map(deviceRow).join("")}</section>`).join("")+(none.length?`<section class="list overdue"><h3>Ohne Kategorie <small>${none.length}</small></h3>${none.map(deviceRow).join("")}</section>`:"")
@@ -153,12 +153,16 @@ function formGuess(model,cat,form){
 }
 // Nur Hörsysteme laufen über die EK-Preiskategorien; Zubehör, Ex-Hörer, Ladegeräte, CROS usw. haben einen freien VK
 const isHS=c=>!c.category||/hörsystem/i.test(c.category);
-const filteredCat=()=>{const q=st.catQ.toLowerCase().trim();return st.catalog.filter(c=>(!st.catMan||c.manufacturer===st.catMan)&&(st.catCat==="alle"||(st.catCat==="hs"?isHS(c):(c.category||"")===st.catCat))&&(!q||[c.manufacturer,c.model,c.form,c.article_no,c.category,c.note].join(" ").toLowerCase().includes(q)))};
+const filteredCat=()=>{const q=st.catQ.trim();
+ const base=st.catalog.filter(c=>(!st.catMan||c.manufacturer===st.catMan)&&(st.catCat==="alle"||(st.catCat==="hs"?isHS(c):(c.category||"")===st.catCat)));
+ if(!q)return base;
+ // Volltextsuche über alle Felder; beste Treffer zuerst
+ return base.map(c=>[c,H().searchScore([c.manufacturer,c.model,c.category,c.form,c.article_no],q,[c.note])]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);};
 function dbTab(){
  if(st.catMissing)return `<div class="empty"><p><b>Die Geräte-Datenbank ist noch nicht eingerichtet.</b><br>Bitte <code>sql/008_geraete_datenbank.sql</code> einmal im Supabase SQL-Editor ausführen, dann diese Seite neu laden.</p></div>`;
  const mans=[...new Set(st.catalog.map(c=>c.manufacturer))].sort((a,b)=>a.localeCompare(b,"de"));
  const list=filteredCat(),shown=list.slice(0,st.catLimit),sel=[...st.catSel].filter(id=>st.catalog.some(c=>c.id===id));
- const head=`<div class="dbbar"><label class="search">${svg("search")}<input id="p_cq" type="search" placeholder="Hersteller, Bezeichnung oder Art.-Nr. suchen …" value="${esc(st.catQ)}" aria-label="Datenbank durchsuchen"></label>
+ const head=`<div class="dbbar"><label class="search">${svg("search")}<input id="p_cq" type="search" placeholder="Suchen – z. B. „7ix pure“, „intent 1 mini“, „Ladegerät“ …" value="${esc(st.catQ)}" aria-label="Datenbank durchsuchen"></label>
   <select id="p_cman" aria-label="Hersteller"><option value="">Alle Hersteller (${st.catalog.length})</option>${mans.map(m=>`<option ${st.catMan===m?"selected":""}>${esc(m)}</option>`).join("")}</select>
   <select id="p_ccat" aria-label="Kategorie"><option value="hs" ${st.catCat==="hs"?"selected":""}>Nur Hörsysteme</option><option value="alle" ${st.catCat==="alle"?"selected":""}>Alle Kategorien</option>${[...new Set(st.catalog.map(c=>c.category).filter(Boolean))].sort().map(k=>`<option ${st.catCat===k?"selected":""}>${esc(k)}</option>`).join("")}</select>
   <label class="btn primary dbup">${svg("plus")}Excel-Liste hochladen<input type="file" id="p_file" accept=".xlsx,.xls,.xlsm,.csv" hidden></label></div>`;
