@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.23.0 · Volltextsuche";
+const VERSION="1.24.0 · Zeiterfassung";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -219,6 +219,7 @@ function startPage(){
  const noteAsk=window.HD_CHAT&&window.HD_CHAT.state.loaded&&!window.HD_CHAT.state.missing&&"Notification" in window&&Notification.permission==="default"&&!ls.get("noteAskHidden",false);
  return `${noteAsk?`<div class="wcperm ckperm"><span><b>Website-Chat nicht verpassen:</b> Neue Nachrichten als Hinweis am Bildschirmrand anzeigen – auch wenn das Portal im Hintergrund ist.</span><span class="ckpermbtn"><button type="button" class="btn primary" data-ck-perm>Aktivieren</button><button type="button" class="linkbtn" data-ck-permno>Später</button></span></div>`:""}<div class="ckhead"><div><span class="date">${now.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"})}</span><h1>${esc(greeting())}${who?", "+esc(who):""}</h1></div>
   <div class="ckquick"><button type="button" class="btn primary" data-ck-task>${svg("plus")}Aufgabe</button><button type="button" class="btn light" data-ck-bnew>${svg("chat")}Beratung starten</button><button type="button" class="btn light" data-ck-labnew>${svg("flask")}Laborauftrag</button></div></div>
+ ${window.HD_ZEIT?window.HD_ZEIT.cockpitHtml():""}
  <div class="cktabs" role="group" aria-label="Bereich">${[["termine","Termine",kk.n],["aufgaben","Aufgaben",s.od.length+s.td.length],["labor","Labor",lopen]].map(([id,t,n])=>`<button type="button" data-ck-tab="${id}" aria-pressed="${ckTab===id}">${t}${n?` <small>${n}</small>`:""}</button>`).join("")}</div>
  <div class="cockpit">
   ${col("termine","cal","ic-t","Termine heute",kk.n,kk.html,"kalender","Zum Kalender")}
@@ -268,7 +269,7 @@ function render(){
  const focusId=!keep&&ae&&["q","wcReply"].includes(ae.id)?ae.id:null;
  const ln=window.HD_LABOR?window.HD_LABOR.openCount():0;document.querySelectorAll(".labcnt").forEach(x=>{x.textContent=ln||"";x.hidden=!ln});
  const cn=window.HD_CHAT?window.HD_CHAT.openCount():0;document.querySelectorAll(".chatcnt").forEach(x=>{x.textContent=cn||"";x.hidden=!cn});
- $("main").innerHTML=p==="aufgaben"?tasksPage():p==="labor"?laborPage():p==="kalender"?(window.HD_KALENDER?window.HD_KALENDER.render():emptyBox("Kalender wird geladen …")):p==="preise"&&window.HD_PREISE?window.HD_PREISE.render():p==="beratung"&&window.HD_BERATUNG?window.HD_BERATUNG.render():p==="chat"?(window.HD_CHAT?window.HD_CHAT.render():emptyBox("Website-Chat wird geladen …")):startPage();
+ $("main").innerHTML=p==="aufgaben"?tasksPage():p==="labor"?laborPage():p==="kalender"?(window.HD_KALENDER?window.HD_KALENDER.render():emptyBox("Kalender wird geladen …")):p==="preise"&&window.HD_PREISE?window.HD_PREISE.render():p==="beratung"&&window.HD_BERATUNG?window.HD_BERATUNG.render():p==="chat"?(window.HD_CHAT?window.HD_CHAT.render():emptyBox("Website-Chat wird geladen …")):p==="zeit"?(window.HD_ZEIT?window.HD_ZEIT.render():emptyBox("Zeiterfassung wird geladen …")):startPage();
  if(p==="chat"&&window.HD_CHAT)window.HD_CHAT.afterPaint();
  if(keep){const i=$(keep.id);if(i){i.focus();try{i.setSelectionRange(keep.s??i.value.length,keep.e??i.value.length)}catch(e){}}}
  else if(focusId){const i=$(focusId);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}

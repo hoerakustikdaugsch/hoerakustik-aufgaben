@@ -713,6 +713,47 @@ dialog.wide{width:min(860px,96vw)}
 @media(max-width:600px){.brand .logo{height:34px}}
 
 .task .mside{display:none}
+
+/* Zeiterfassung */
+.zpage h1{margin:4px 0 14px}.zhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.zsub{font-size:18px;color:var(--deep);margin:26px 0 10px}.zname{font-size:17px;color:var(--deep);margin:22px 0 8px}
+.zhint{color:var(--muted);font-size:14px;margin:0 0 10px}.zerr{color:#B03A2E;font-size:14px}
+.zbox{background:var(--card);border-radius:18px;padding:18px 20px;border:1px solid var(--line)}
+.zstamp{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:20px;padding:16px 18px;border:1px solid var(--line);flex-wrap:wrap;margin-bottom:6px}
+.zstamp.compact{margin:0 0 16px}
+.zstamp .zdot{width:14px;height:14px;border-radius:50%;background:var(--pale);flex:none}
+.zstamp.work .zdot{background:#2FA36B;box-shadow:0 0 0 5px rgba(47,163,107,.18)}.zstamp.pause .zdot{background:#E0A526;box-shadow:0 0 0 5px rgba(224,165,38,.2)}
+.zline{display:flex;flex-direction:column;gap:2px;flex:1;min-width:180px}.zline b{font-size:17px;color:var(--deep)}.zline span{color:var(--muted);font-size:14px}.zline .zwarn{color:#B03A2E}
+.zbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.zbig{min-width:150px}
+.zpres{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.zpres.compact{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 14px;margin:0 0 16px}
+.zpres .zlbl{font-weight:700;color:var(--deep);font-size:14px;margin-right:4px}
+.zp{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:99px;padding:6px 12px;font-size:14px;color:var(--muted)}.zp b{color:var(--ink)}
+.zp i{width:9px;height:9px;border-radius:50%;background:var(--pale)}.zp.work i{background:#2FA36B}.zp.pause i{background:#E0A526}.zp.stale i{background:#B03A2E}
+.zctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.zctl select{min-height:42px;border-radius:12px;border:1px solid var(--line);padding:0 10px;font:inherit;background:#fff}
+.zpre{display:flex;gap:2px;background:var(--card);border-radius:99px;padding:3px;flex-wrap:wrap}.zpre button{border:0;background:none;border-radius:99px;padding:8px 12px;font:inherit;font-size:14px;color:var(--muted)}
+.zpre button[aria-pressed=true]{background:var(--deep);color:#fff;font-weight:600}
+.zdate{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}.zdate input{min-height:40px;border-radius:12px;border:1px solid var(--line);padding:0 8px;font:inherit;background:#fff}
+.zgrow{flex:1}.zbtns .cklink,.zpres .cklink{margin:0}
+.zsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}.zsum span{background:var(--card);border-radius:16px;padding:10px 14px;display:flex;flex-direction:column}
+.zsum small{color:var(--muted);font-size:12.5px}.zsum b{font-size:20px;color:var(--deep)}.zsum .warn b{color:#B03A2E}
+.ztablewrap{background:var(--card);border-radius:18px;overflow:auto;border:1px solid var(--line)}
+.ztable{width:100%;border-collapse:collapse;font-size:14px}.ztable th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ztable td{text-align:left;width:auto;padding:8px 10px;border-bottom:1px solid var(--soft);vertical-align:top;white-space:nowrap}.ztable td.zh{white-space:normal;min-width:220px}
+.ztable tr.zhas{cursor:pointer}.ztable tr.zhas:hover,.ztable tr.zopen{background:#F5F9F7}.ztable tr.zempty td{color:var(--pale);padding-top:5px;padding-bottom:5px}.ztable tr.zsun td:first-child{color:var(--sage)}
+.ztable td small{color:var(--muted);font-size:11.5px}
+.zh span{display:block;font-size:12.5px;color:var(--muted)}.zh .zw{color:#B03A2E;font-weight:600}.zh .zm{font-style:italic}
+.ztable tr.zweek td{font-weight:700;color:var(--deep);background:var(--soft);font-size:13px}
+.zdet ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}.zdet li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;white-space:normal}.zdet li.void{text-decoration:line-through;color:var(--pale)}
+.zsmall{min-height:32px;padding:4px 12px;font-size:13px}
+.zfoot{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
+.zset{background:var(--card);border-radius:18px;border:1px solid var(--line)}.zsetrow{display:flex;gap:18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--soft);flex-wrap:wrap}.zsetrow b{min-width:180px}
+.zsetrow label{display:flex;gap:6px;align-items:center;font-size:14px}.zsetrow input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0;accent-color:var(--forest)}
+.zinfo{margin:24px 0 10px;color:var(--muted);font-size:14px}.zinfo summary{cursor:pointer;font-weight:600;color:var(--deep)}
+.zdlg{border:0;border-radius:22px;padding:22px;width:min(460px,92vw)}.zdlg::backdrop{background:rgba(20,51,42,.45)}
+.zform{display:flex;flex-direction:column;gap:12px}.zform h3{margin:0;color:var(--deep)}.zform label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.zform input,.zform select{min-height:44px;border-radius:12px;border:1px solid var(--line);padding:0 10px;font:inherit;color:var(--ink);background:#fff}
+.zrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.zform .actions{display:flex;justify-content:flex-end;gap:8px}.zform .btn.danger{margin-right:0}
+@media(max-width:760px){.zsum{grid-template-columns:repeat(2,minmax(0,1fr))}.zbtns{width:100%}.zbtns .btn{flex:1}.zstamp .cklink{width:100%;justify-content:center}.zgrow{display:none}.ztable td.zh{min-width:180px}.zpres.compact .cklink{margin-left:auto}}
 </style>
 </head>
 <body>
@@ -769,6 +810,7 @@ dialog.wide{width:min(860px,96vw)}
    <button data-go="labor">Labor <span class="cnt labcnt" hidden></span></button>
    <button data-go="kalender">Kalender</button>
    <button data-go="chat">Chat <span class="cnt chatcnt" hidden></span></button>
+   <button data-go="zeit">Zeit</button>
   </nav>
   <div class="topright">
    <span class="sync off" id="sync"><i></i><span id="syncTxt">verbinde …</span></span>
@@ -829,7 +871,7 @@ dialog.wide{width:min(860px,96vw)}
 /* Supabase-Bibliothek laden – fällt automatisch auf einen zweiten Server zurück, falls einer nicht erreichbar ist */
 (function(){
  var SRC=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js","https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js","https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/supabase.min.js"];
- var APP=["app.js","preise.js","labor.js","beratung.js","kalender.js","chat.js"];
+ var APP=["app.js","preise.js","labor.js","beratung.js","kalender.js","chat.js","zeit.js"];
  function load(src,ok,fail,ms){var s=document.createElement("script"),done=false,t=setTimeout(function(){if(!done){done=true;s.remove();fail()}},ms||6000);
   s.src=src;s.onload=function(){if(done)return;done=true;clearTimeout(t);ok()};s.onerror=function(){if(done)return;done=true;clearTimeout(t);fail()};document.head.appendChild(s)}
  function app(i){if(i>=APP.length)return;var s=document.createElement("script");s.src=APP[i];s.async=false;s.onload=function(){app(i+1)};s.onerror=function(){app(i+1)};document.body.appendChild(s)}
