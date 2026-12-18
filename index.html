@@ -754,6 +754,63 @@ dialog.wide{width:min(860px,96vw)}
 .zform input,.zform select{min-height:44px;border-radius:12px;border:1px solid var(--line);padding:0 10px;font:inherit;color:var(--ink);background:#fff}
 .zrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.zform .actions{display:flex;justify-content:flex-end;gap:8px}.zform .btn.danger{margin-right:0}
 @media(max-width:760px){.zsum{grid-template-columns:repeat(2,minmax(0,1fr))}.zbtns{width:100%}.zbtns .btn{flex:1}.zstamp .cklink{width:100%;justify-content:center}.zgrow{display:none}.ztable td.zh{min-width:180px}.zpres.compact .cklink{margin-left:auto}}
+
+/* Navigation Entwurf A: Seitenleiste */
+#appView{display:flex;min-height:100vh;align-items:stretch}
+.content{flex:1;min-width:0;display:flex;flex-direction:column}.content main{flex:1}
+.side{flex:0 0 248px;width:248px;background:var(--deep);color:#D6E2DE;position:sticky;top:0;height:100vh;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 14px 16px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin}
+.sbrand{display:block;padding:4px 10px 14px}.sbrand img{height:40px;width:auto;display:block}
+.snav{display:flex;flex-direction:column;gap:2px}
+.sgrp{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mist);padding:14px 12px 6px}
+.snav button{display:flex;align-items:center;gap:12px;border:0;background:none;color:#D6E2DE;padding:10px 12px;border-radius:12px;font-size:15px;text-align:left;min-height:44px}
+.snav button:hover{background:rgba(255,255,255,.08);color:#fff}
+.snav button[aria-current=page]{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.snav .sl{flex:1}.snav .cnt{background:#fff;color:var(--deep);border-radius:99px;font-size:12px;font-weight:700;padding:1px 8px;line-height:17px}
+.sfill{flex:1;min-height:16px}
+.sstamp{background:rgba(255,255,255,.1);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.sstamp .sst{display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;line-height:1.3}
+.sstamp .sst i{width:10px;height:10px;border-radius:50%;background:var(--pale);flex:none}.sstamp.work .sst i{background:#5FD39A}.sstamp.pause .sst i{background:#F0C24B}.sstamp.stale .sst i{background:#F08A7A}
+.sstamp .sbtns{display:flex;gap:6px}.sstamp button{flex:1;border:0;border-radius:99px;padding:8px 10px;font-weight:600;min-height:40px;background:#fff;color:var(--deep);font-size:14px}
+.sstamp button.ghost{background:rgba(255,255,255,.14);color:#fff}
+.sstamp .spl{display:flex;flex-direction:column;gap:4px;font-size:13.5px}.sstamp .spl span{display:flex;align-items:center;gap:8px}.sstamp .spl i{width:8px;height:8px;border-radius:50%;background:var(--pale);flex:none}
+.sstamp .spl .work i{background:#5FD39A}.sstamp .spl .pause i{background:#F0C24B}.sstamp .spl .stale i{background:#F08A7A}
+.sstamp .slink{background:none;color:#D6E2DE;text-decoration:underline;padding:0;min-height:0;font-weight:500;font-size:13px;text-align:left}
+.suser{display:flex;align-items:center;gap:10px;border:0;background:none;color:#D6E2DE;font-size:14px;padding:8px;border-radius:12px;text-align:left;min-height:44px}
+.suser:hover{background:rgba(255,255,255,.08)}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--pale);color:var(--deep);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+.top .brand{display:none}
+.top .wrap{flex-wrap:nowrap}
+.gsearch{position:relative;flex:1;max-width:520px}
+.gsearch label{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:99px;padding:0 16px;min-height:46px;color:var(--muted)}
+.gsearch input{border:0;outline:0;background:transparent;flex:1;min-height:44px}
+.gsearch label:focus-within{box-shadow:0 0 0 3px var(--mist)}
+.gres{position:absolute;left:0;right:0;top:52px;background:#fff;border-radius:18px;box-shadow:0 16px 40px rgba(20,51,42,.2);padding:6px;z-index:30;max-height:70vh;overflow:auto}
+.gres button{display:flex;gap:12px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:9px 10px;border-radius:12px;min-height:44px}
+.gres button:hover,.gres button[aria-selected=true]{background:var(--soft)}
+.gres .gt{font-size:11.5px;font-weight:700;color:var(--forest);background:var(--soft);border-radius:99px;padding:2px 8px;flex:none;min-width:62px;text-align:center}
+.gres b{font-weight:600}.gres small{display:block;color:var(--muted);font-size:12.5px}.gres .gnone{padding:12px;color:var(--muted);font-size:14px}
+.tgrow{flex:1}
+.topright{display:flex;align-items:center;gap:10px}
+.tbtn{position:relative;width:46px;height:46px;border-radius:50%;border:0;background:var(--card);color:var(--deep);display:flex;align-items:center;justify-content:center;flex:none}
+.tbtn .cnt{position:absolute;top:-2px;right:-4px;background:var(--hot);color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:0 6px;line-height:18px}
+.moresheet{position:fixed;left:14px;right:14px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 78px);background:#fff;border-radius:22px;padding:14px;box-shadow:0 16px 40px rgba(20,51,42,.25);z-index:11}
+.moresheet .mlbl{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 6px 8px}
+.mgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mgrid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:14px;background:var(--soft);border:0;color:var(--deep);font-size:12.5px;font-weight:600;min-height:72px}
+.mgrid button[aria-current=page]{background:var(--deep);color:#fff}
+.mgrid .mi{position:relative;display:flex}.mgrid .mi .cnt{position:absolute;top:-6px;right:-12px;background:var(--deep);color:#fff;border-radius:99px;padding:0 5px;font-size:10px;font-weight:700}
+@media(max-width:899px){
+ .side{display:none}
+ .top .brand{display:flex}.top .brand .logo{height:38px}
+ .gsearch{display:none}
+ main{padding-bottom:120px}footer{padding-bottom:120px}
+ .mobnav{display:flex!important;position:fixed;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));height:66px;background:var(--deep);border-radius:22px;align-items:center;justify-content:space-around;padding:0 6px;box-shadow:0 12px 30px rgba(27,73,59,.35);z-index:10}
+ .mobnav button{border:0;background:none;color:var(--pale);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:14px;min-width:0;flex:1}
+ .mobnav button[aria-current=page],.mobnav button[aria-expanded=true]{color:#fff;background:rgba(255,255,255,.14)}
+ .mobnav .mi{position:relative;display:flex}.mobnav .mi .cnt{position:absolute;top:-6px;right:-12px;background:#fff;color:var(--deep);padding:0 5px;font-size:10px;border-radius:99px;font-weight:700}
+}
+@media(min-width:900px){.moresheet{display:none!important}.zstamp.compact,.zpres.compact{display:none}}
+@media(min-width:900px) and (max-width:1100px){.side{flex-basis:216px;width:216px}}
 </style>
 </head>
 <body>
@@ -800,21 +857,33 @@ dialog.wide{width:min(860px,96vw)}
 </form></div>
 
 <div id="appView" class="hidden">
+ <aside class="side" aria-label="Seitenleiste">
+  <a class="sbrand" href="#start" data-go="start"><img src="img/logo-weiss.png" alt="Hörakustik Daugsch"></a>
+  <nav class="snav" aria-label="Module">
+   <span class="sgrp">Tagesgeschäft</span>
+   <button type="button" data-go="start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="sl">Start</span></button>
+   <button type="button" data-go="aufgaben"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span class="sl">Aufgaben</span><span class="cnt taskcnt" hidden></span></button>
+   <button type="button" data-go="kalender"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sl">Kalender</span></button>
+   <button type="button" data-go="chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="sl">Chat</span><span class="cnt chatcnt" hidden></span></button>
+   <span class="sgrp">Kunden</span>
+   <button type="button" data-go="beratung"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="sl">Beratung</span></button>
+   <button type="button" data-go="labor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3M7.5 15h9"/></svg><span class="sl">Labor</span><span class="cnt labcnt" hidden></span></button>
+   <span class="sgrp">Verwaltung</span>
+   <button type="button" data-go="preise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10h9M4 14h9"/></svg><span class="sl">Preise</span></button>
+   <button type="button" data-go="zeit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="sl">Zeiterfassung</span></button>
+  </nav>
+  <div class="sfill"></div>
+  <div id="sideStamp"></div>
+  <button type="button" class="suser" id="userBtn" title="Team und Abmelden"><span class="avatar" id="avatar"></span><span id="userName"></span></button>
+ </aside>
+ <div class="content">
  <header class="top"><div class="wrap">
   <a class="brand" href="#start" data-go="start"><img class="logo" src="img/logo.png" alt="Hörakustik Daugsch"></a>
-  <nav class="mainnav" aria-label="Module">
-   <button data-go="start">Start</button>
-   <button data-go="aufgaben">Aufgaben</button>
-   <button data-go="beratung">Beratung</button>
-   <button data-go="preise">Preise</button>
-   <button data-go="labor">Labor <span class="cnt labcnt" hidden></span></button>
-   <button data-go="kalender">Kalender</button>
-   <button data-go="chat">Chat <span class="cnt chatcnt" hidden></span></button>
-   <button data-go="zeit">Zeit</button>
-  </nav>
+  <div class="gsearch" role="search"><label><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><input id="gq" type="search" autocomplete="off" placeholder="Aufgaben, Labor, Geräte suchen …" aria-label="Im Portal suchen" aria-controls="gres"></label><div class="gres" id="gres" hidden></div></div>
+  <span class="tgrow"></span>
   <div class="topright">
    <span class="sync off" id="sync"><i></i><span id="syncTxt">verbinde …</span></span>
-
+   <button type="button" class="tbtn" data-go="chat" aria-label="Website-Chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span class="cnt chatcnt" hidden></span></button>
   </div>
  </div></header>
  <main class="wrap" id="main"></main>
@@ -825,16 +894,24 @@ dialog.wide{width:min(860px,96vw)}
   <button id="logoutBtn">Abmelden</button>
   <span>Version <span id="ver"></span></span>
  </div></footer>
+ </div>
  <nav class="mobnav" aria-label="Navigation">
-  <button data-go="start"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Start</button>
-  <button data-go="aufgaben"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Aufgaben</button>
-  <button data-go="beratung"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Beratung</button>
-  <button data-go="preise"><svg class="i" viewBox="0 0 24 24"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10h9M4 14h9"/></svg>Preise</button>
-  <button data-go="kalender"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Kalender</button>
-  <button data-go="labor"><span class="mi"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3M7.5 15h9"/></svg><span class="cnt labcnt" hidden></span></span>Labor</button>
-  <button data-go="chat"><span class="mi"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="cnt chatcnt" hidden></span></span>Chat</button>
-  <button id="mobTeam" class="hidden"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Team</button>
+  <button type="button" data-go="start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Start</button>
+  <button type="button" data-go="aufgaben"><span class="mi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span class="cnt taskcnt" hidden></span></span>Aufgaben</button>
+  <button type="button" data-go="kalender"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Kalender</button>
+  <button type="button" data-go="chat"><span class="mi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="cnt chatcnt" hidden></span></span>Chat</button>
+  <button type="button" id="moreBtn" aria-expanded="false" aria-controls="moreSheet"><span class="mi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg><span class="cnt morecnt" hidden></span></span>Mehr</button>
  </nav>
+ <div class="moresheet" id="moreSheet" hidden>
+  <span class="mlbl">Mehr</span>
+  <div class="mgrid">
+   <button type="button" data-go="beratung"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Beratung</button>
+   <button type="button" data-go="labor"><span class="mi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3M7.5 15h9"/></svg><span class="cnt labcnt" hidden></span></span>Labor</button>
+   <button type="button" data-go="preise"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10h9M4 14h9"/></svg>Preise</button>
+   <button type="button" data-go="zeit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Zeit</button>
+   <button type="button" id="mobTeam"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Team</button>
+  </div>
+ </div>
 </div>
 
 <dialog id="dlg"><form class="sheet" id="form" method="dialog">

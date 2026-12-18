@@ -309,6 +309,19 @@ function presence(compact){
   return `<span class="zp ${s.stale?"stale":s.state}"><i></i><b>${esc(nameOf(p.id).split(" ")[0])}</b> ${esc(txt)}</span>`}).join("");
  return compact?`<section class="zpres compact" aria-label="Wer ist da"><span class="zlbl">Arbeitszeit heute</span>${items}<button type="button" class="cklink" data-go="zeit">Zeiterfassung →</button></section>`:`<div class="zpres">${items}</div>`;
 }
+function sideHtml(){
+ const m=me();if(!m||!st.loaded||st.missing||st.err)return "";
+ if(isAdmin()){
+  const ppl=trackedTeam();if(!ppl.length)return "";
+  return `<div class="sstamp"><span class="sst">Im Betrieb</span><div class="spl">${ppl.map(p=>{const s=status(p.id);const c=s.stale?"stale":s.state;return `<span class="${c}"><i></i>${esc(nameOf(p.id).split(" ")[0])} · ${s.state==="off"?"nicht da":s.stale?"Gehen fehlt":s.state==="pause"?"Pause":"seit "+hm(s.start)}</span>`}).join("")}</div><button type="button" class="slink" data-go="zeit">Zeiterfassung öffnen</button></div>`;
+ }
+ if(!isTracked(m.id))return "";
+ const s=status(m.id),r=report(m.id,today(),today()).days[0],dis=st.busy?" disabled":"";
+ if(s.state==="off")return `<div class="sstamp off"><span class="sst"><i></i>Nicht eingestempelt${r.sessions.length?` · ${dur(r.net)} Std.`:""}</span><button type="button" data-z-stamp="in"${dis}>Einstempeln</button></div>`;
+ if(s.stale)return `<div class="sstamp stale"><span class="sst"><i></i>Ausstempeln vergessen?</span><button type="button" data-z-add='${JSON.stringify({kind:"out",day:dayKey(s.start)})}'>Ende nachtragen</button></div>`;
+ if(s.state==="pause")return `<div class="sstamp pause"><span class="sst"><i></i>Pause seit ${hm(s.since)}</span><div class="sbtns"><button type="button" data-z-stamp="pause_end"${dis}>Weiter</button><button type="button" class="ghost" data-z-stamp="out"${dis}>Gehen</button></div></div>`;
+ return `<div class="sstamp work"><span class="sst"><i></i>Eingestempelt · ${dur(r.net)} Std.</span><div class="sbtns"><button type="button" class="ghost" data-z-stamp="pause_start"${dis}>Pause</button><button type="button" data-z-stamp="out"${dis}>Ausstempeln</button></div></div>`;
+}
 function cockpitHtml(){
  const m=me();if(!m)return "";
  if(!st.loaded){load();return ""}
@@ -539,6 +552,6 @@ document.addEventListener("change",async e=>{
  }
 });
 
-window.HD_ZEIT={render,cockpitHtml,load,state:st,report,pdfFor,_status:status};
+window.HD_ZEIT={render,cockpitHtml,sideHtml,load,state:st,report,pdfFor,_status:status};
 if(me())load();
 })();

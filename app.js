@@ -1,7 +1,7 @@
 /* Hörakustik Daugsch · Portal – Start & Aufgaben
    Daten: Supabase (Postgres + Live-Sync). */
 (() => {
-const VERSION="1.24.0 · Zeiterfassung";
+const VERSION="1.25.0 · Seitenleiste";
 const CATS=[["Kunden",["Rückruf","Anpassung","Reservierung"]],["Werkstatt",["Aufarbeitung","Reparatur","Otoplastik"]],["Einkauf & Lager",["Bestellung","Zubehör","Lagerausbuchung","Rücksendung Hersteller"]],["Verwaltung",["Krankenkasse","Buchhaltung","Marketing","Sonstiges"]]];
 const GROUP_OF={};CATS.forEach(([g,cs])=>cs.forEach(c=>GROUP_OF[c]=g));
 const TILE={"Kunden":"t-kunden","Werkstatt":"t-werkstatt","Einkauf & Lager":"t-lager","Verwaltung":"t-verwaltung"};
@@ -263,10 +263,13 @@ function render(){
  if(!me)return;
  const p=page==="erledigt"?"aufgaben":page;
  if(person!=="alle"&&team.length&&!team.some(m=>m.id===person))person="alle";
- document.querySelectorAll("[data-go]").forEach(b=>{if(b.closest(".mainnav,.mobnav")){const g=b.dataset.go;b.setAttribute("aria-current",(g===p&&!(g==="aufgaben"&&tab==="erledigt"))||(g==="erledigt"&&p==="aufgaben"&&tab==="erledigt")?"page":"false")}});
+ document.querySelectorAll("[data-go]").forEach(b=>{if(b.closest(".snav,.mobnav,.mgrid")){const g=b.dataset.go;b.setAttribute("aria-current",(g===p&&!(g==="aufgaben"&&tab==="erledigt"))||(g==="erledigt"&&p==="aufgaben"&&tab==="erledigt")?"page":"false")}});
  // Fokus und Cursor eines Text-/Suchfelds über das Neuzeichnen retten (sonst springt man nach jedem Buchstaben raus)
  const ae=document.activeElement,keep=ae&&ae.id&&$("main").contains(ae)&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&/^(text|search|tel|email|number|)$/.test(ae.type)))?{id:ae.id,s:ae.selectionStart,e:ae.selectionEnd}:null;
  const focusId=!keep&&ae&&["q","wcReply"].includes(ae.id)?ae.id:null;
+ const MORE=["beratung","labor","preise","zeit"];$("moreBtn").setAttribute("aria-current",MORE.includes(p)?"page":"false");$("moreSheet").hidden=true;$("moreBtn").setAttribute("aria-expanded","false");
+ const td=iso(new Date()),tn=tasks.filter(t=>t.status!=="erledigt"&&(!t.due||t.due<=td)).length;document.querySelectorAll(".taskcnt").forEach(x=>{x.textContent=tn||"";x.hidden=!tn});
+ sideUser();
  const ln=window.HD_LABOR?window.HD_LABOR.openCount():0;document.querySelectorAll(".labcnt").forEach(x=>{x.textContent=ln||"";x.hidden=!ln});
  const cn=window.HD_CHAT?window.HD_CHAT.openCount():0;document.querySelectorAll(".chatcnt").forEach(x=>{x.textContent=cn||"";x.hidden=!cn});
  $("main").innerHTML=p==="aufgaben"?tasksPage():p==="labor"?laborPage():p==="kalender"?(window.HD_KALENDER?window.HD_KALENDER.render():emptyBox("Kalender wird geladen …")):p==="preise"&&window.HD_PREISE?window.HD_PREISE.render():p==="beratung"&&window.HD_BERATUNG?window.HD_BERATUNG.render():p==="chat"?(window.HD_CHAT?window.HD_CHAT.render():emptyBox("Website-Chat wird geladen …")):p==="zeit"?(window.HD_ZEIT?window.HD_ZEIT.render():emptyBox("Zeiterfassung wird geladen …")):startPage();
@@ -403,6 +406,46 @@ document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value.tri
 /* ---------- Team ---------- */
 function openTeam(){$("teamList").innerHTML=team.map(m=>`<li>${esc(m.name)}${m.id===me.id?" (ich)":""}</li>`).join("")||"<li>Noch niemand.</li>";$("t_name").value=nameOf(me.id);$("teamDlg").showModal()}
 $("teamBtn").onclick=openTeam;$("mobTeam").onclick=openTeam;
+
+/* ---------- Seitenleiste & globale Suche ---------- */
+function sideUser(){
+ const n=nameOf(me.id)||me.email||"";
+ $("userName").textContent=n;$("avatar").textContent=n.split(/[\s@.]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+ const z=window.HD_ZEIT&&window.HD_ZEIT.sideHtml?window.HD_ZEIT.sideHtml():"";
+ if($("sideStamp").innerHTML!==z)$("sideStamp").innerHTML=z;
+}
+let gSel=0,gHits=[];
+function gSearch(qs){
+ const hits=[],P=window.HD_PREISE,L=window.HD_LABOR;
+ tasks.forEach(t=>{const v=searchScore([t.title,t.customer,t.phone,t.akuwinId?"kd "+t.akuwinId:""],qs,[t.notes]);if(v)hits.push({v:v+(t.status==="erledigt"?0:2),t:"Aufgabe",l:t.title,sub:[t.customer,t.status==="erledigt"?"erledigt":""].filter(Boolean).join(" · "),go:()=>openTask(t)})});
+ if(L)L.state.orders.forEach(o=>{const v=searchScore([o.customer,o.phone,o.akuwin_id?"kd "+o.akuwin_id:""],qs,[o.notes]);if(v)hits.push({v,t:"Labor",l:o.customer||"Laborauftrag",sub:((L.STEPS[o.stage]||{}).t||"Laborauftrag")+(o.delivered_at?" · abgeholt":""),go:()=>{go("labor");setTimeout(()=>L.openDetail(o.id),60)}})});
+ if(P){
+  P.state.devices.forEach(d=>{const v=searchScore([d.manufacturer,d.model,d.form],qs);if(v)hits.push({v:v+1,t:"Portfolio",l:[d.manufacturer,d.model].filter(Boolean).join(" "),sub:d.form||"",go:()=>{P.state.sub="geraete";P.state.q=d.model||"";go("preise")}})});
+  P.state.catalog.forEach(c=>{const v=searchScore([c.manufacturer,c.model,c.category,c.form,c.article_no],qs,[c.note]);if(v)hits.push({v,t:"Gerät",l:[c.manufacturer,c.model].filter(Boolean).join(" "),sub:[c.category,c.article_no].filter(Boolean).join(" · "),go:()=>{P.state.sub="db";P.state.catQ=c.model||"";P.state.catCat="";P.state.catMan="";go("preise")}})});
+ }
+ return hits.sort((a,b)=>b.v-a.v).slice(0,9);
+}
+function gPaint(){
+ const r=$("gres"),qs=$("gq").value.trim();
+ if(!qs){r.hidden=true;return}
+ gHits=gSearch(qs);gSel=Math.min(gSel,Math.max(0,gHits.length-1));
+ r.innerHTML=gHits.length?gHits.map((h,i)=>`<button type="button" data-gi="${i}" aria-selected="${i===gSel}"><span class="gt">${esc(h.t)}</span><span><b>${esc(h.l)}</b>${h.sub?`<small>${esc(h.sub)}</small>`:""}</span></button>`).join(""):`<div class="gnone">Nichts gefunden.</div>`;
+ r.hidden=false;
+}
+function gPick(i){const h=gHits[i];if(!h)return;$("gq").value="";$("gres").hidden=true;$("gq").blur();h.go()}
+$("gq").addEventListener("input",()=>{gSel=0;gPaint()});
+$("gq").addEventListener("focus",()=>{const P=window.HD_PREISE,L=window.HD_LABOR;try{if(P&&!P.state.loaded)P.load();if(L&&!L.state.loaded)L.load()}catch(e){}gPaint()});
+$("gq").addEventListener("keydown",e=>{
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!gHits.length)return;gSel=(gSel+(e.key==="ArrowDown"?1:-1)+gHits.length)%gHits.length;gPaint()}
+ else if(e.key==="Enter"){e.preventDefault();gPick(gSel)}
+ else if(e.key==="Escape"){$("gres").hidden=true;$("gq").blur()}
+});
+$("gres").addEventListener("mousedown",e=>{const b=e.target.closest("[data-gi]");if(b){e.preventDefault();gPick(+b.dataset.gi)}});
+$("gq").addEventListener("blur",()=>setTimeout(()=>{$("gres").hidden=true},120));
+$("moreBtn").addEventListener("click",()=>{const o=$("moreSheet").hidden;$("moreSheet").hidden=!o;$("moreBtn").setAttribute("aria-expanded",String(o))});
+document.addEventListener("click",e=>{if(!$("moreSheet").hidden&&!e.target.closest("#moreSheet,#moreBtn")){$("moreSheet").hidden=true;$("moreBtn").setAttribute("aria-expanded","false")}});
+$("userBtn").addEventListener("click",()=>openTeam());
+
 $("teamClose").onclick=()=>$("teamDlg").close();
 $("teamForm").addEventListener("submit",async e=>{e.preventDefault();const n=$("t_name").value.trim();if(!n)return;
  const{error}=await sb.from("profiles").upsert({id:me.id,name:n});if(error){toast("Name nicht gespeichert");return}
